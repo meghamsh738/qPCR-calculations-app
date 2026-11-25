@@ -3,6 +3,7 @@ import './App.css'
 import { cdnaSampleLines, readCdnaHandoff, type CdnaHandoff } from './cdnaHandoff'
 import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
 import RecipeWorkflow, { type Chemistry, type Recipe, type RecipePreset, type PlannedMix } from './RecipeWorkflow'
+import { ActionGlyph } from './ActionGlyph'
 
 const CONTROL_COLORS: Record<string, string> = {
   Sample: '#22c55e',
@@ -1119,7 +1120,20 @@ function App() {
       <div className="hero">
         <div className="hero-text">
           <div className="tag">{plateFormat}-well · QuantStudio 5</div>
-          <h1>qPCR plate plans without guesswork</h1>
+          <div className="planner-title-lockup">
+            <span className="planner-plate-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4.75" y="7.75" width="38.5" height="32.5" rx="7.25" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M14 16h20M14 23h20M14 30h20M14 37h20" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" opacity=".35" />
+                <circle className="planner-well planner-well-one" cx="14" cy="16" r="2.25" fill="currentColor" />
+                <circle className="planner-well planner-well-two" cx="20.7" cy="16" r="2.25" fill="currentColor" />
+                <circle className="planner-well planner-well-three" cx="27.4" cy="16" r="2.25" fill="currentColor" />
+                <circle className="planner-well planner-well-four" cx="34" cy="16" r="2.25" fill="currentColor" />
+                <path d="M14 23h20M14 30h20M14 37h20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".52" />
+              </svg>
+            </span>
+            <h1>qPCR Planner</h1>
+          </div>
           <p className="lede">
             Paste samples, list genes with chemistry, set replicates and controls, and get plate layouts plus master-mix totals.
             You can assign a gene to a specific plate or move it later.
@@ -1156,9 +1170,9 @@ function App() {
           <div className="package-panel">
             <label className="field"><span className="kicker">Experiment name</span><input value={experimentName} onChange={(event) => setExperimentName(event.target.value)} data-testid="package-name" /></label>
             <div className="package-actions">
-              <button className="primary" type="button" onClick={saveLocalPackage} data-testid="save-local-package">Save on this device</button>
-              <button className="ghost" type="button" onClick={exportPackage} data-testid="export-package">Export package</button>
-              <label className="ghost file-pick-button">Open package file<input type="file" accept="application/json,.json" onChange={(event) => { importPackageFile(event.target.files?.[0]); event.currentTarget.value = '' }} data-testid="import-package" /></label>
+              <button className="primary" type="button" onClick={saveLocalPackage} data-testid="save-local-package"><ActionGlyph name="save" />Save on this device</button>
+              <button className="ghost" type="button" onClick={exportPackage} data-testid="export-package"><ActionGlyph name="export" />Export package</button>
+              <label className="ghost file-pick-button"><ActionGlyph name="open" />Open package file<input type="file" accept="application/json,.json" onChange={(event) => { importPackageFile(event.target.files?.[0]); event.currentTarget.value = '' }} data-testid="import-package" /></label>
               <button className="ghost" type="button" onClick={startNewExperiment} data-testid="new-experiment">New experiment</button>
             </div>
             <div className="package-open-row">
@@ -1191,6 +1205,7 @@ function App() {
 
       {activeView === 'plan' && <>
 
+      <div className="planner-workspace">
       <div className="shell grid-2 tall">
         <section className="card" data-testid="samples-card">
           <div className="section-head">
@@ -1236,7 +1251,7 @@ function App() {
               <summary>Import samples from cDNA Calculator</summary>
               <div className="package-panel">
                 <p className="help">Open a reviewed cDNA experiment package. You can check its samples before replacing this list.</p>
-                <label className="ghost file-pick-button">Choose cDNA package
+                <label className="ghost file-pick-button"><ActionGlyph name="import" />Choose cDNA package
                   <input type="file" accept=".json,application/json" aria-label="Choose cDNA package" onChange={event => {
                     const file = event.currentTarget.files?.[0]
                     event.currentTarget.value = ''
@@ -1392,7 +1407,7 @@ function App() {
         </section>
       </div>
 
-      <div className="shell">
+      <div className="shell planner-preview-column">
         <section className="card plate-preview-card" data-testid="preview-card">
           <div className="section-head">
             <div>
@@ -1498,6 +1513,7 @@ function App() {
           </div>
         </section>
       </div>
+      </div>
 
       <div className="shell">
         <div className="tabs">
@@ -1526,7 +1542,7 @@ function App() {
                 {plates.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
               <button className="ghost" onClick={exportAnalysisHandoff} disabled={!canFinalizePlan} title={canFinalizePlan ? undefined : 'Resolve recipe issues, recompute, and confirm you reviewed the plan.'} data-testid="analysis-handoff-btn">Export qPCR Analysis handoff</button>
-              <button className="ghost" onClick={copyTSV} disabled={!canFinalizePlan} title={canFinalizePlan ? undefined : 'Resolve recipe issues, recompute, and confirm you reviewed the plan.'} data-testid="output-copy-tsv-btn">Copy TSV</button>
+              <button className="ghost" onClick={copyTSV} disabled={!canFinalizePlan} title={canFinalizePlan ? undefined : 'Resolve recipe issues, recompute, and confirm you reviewed the plan.'} data-testid="output-copy-tsv-btn"><ActionGlyph name="copy" />Copy TSV</button>
             </div>
             <p className="muted-small handoff-instructions">For qPCR Analysis, load the handoff CSV as sample information and match instrument wells by <strong>Plate and Well</strong>. The Cq column is intentionally blank for Analysis to fill from the instrument file.</p>
           </div>
@@ -1674,8 +1690,8 @@ function App() {
         <section className="card" data-testid="master-card">
           <div className="section-head"><div><p className="kicker">Master mix totals</p><h2>Per gene</h2></div>
             <div className="button-row master-export-actions">
-              <button className="ghost" type="button" onClick={copyMixTSV} disabled={!canFinalizePlan} data-testid="copy-mix-tsv-btn">Copy mix TSV</button>
-              <button className="ghost" type="button" onClick={exportMixCsv} disabled={!canFinalizePlan} data-testid="export-mix-csv-btn">Export mix CSV</button>
+              <button className="ghost" type="button" onClick={copyMixTSV} disabled={!canFinalizePlan} data-testid="copy-mix-tsv-btn"><ActionGlyph name="copy" />Copy mix TSV</button>
+              <button className="ghost" type="button" onClick={exportMixCsv} disabled={!canFinalizePlan} data-testid="export-mix-csv-btn"><ActionGlyph name="export" />Export mix CSV</button>
             </div>
           </div>
           {mix.length === 0 && <div className="empty"><p className="muted">Compute to see mix totals.</p></div>}

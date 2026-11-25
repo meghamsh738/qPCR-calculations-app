@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
+import { ActionGlyph } from './ActionGlyph'
 
 export type Chemistry = 'SYBR' | 'TaqMan'
 export type RecipeComponent = {
@@ -368,7 +369,7 @@ const RecipeWorkflow = ({
           onSavePreset(chemistry, presetName.trim(), { ...cloneRecipe(recipe), name: presetName.trim() })
           setSaveMessage(`Saved “${presetName.trim()}” on this device.`)
           setPresetChoice(`saved:${presetName.trim()}`)
-        }} data-testid="recipe-save-preset">Save preset</button>
+        }} data-testid="recipe-save-preset"><ActionGlyph name="save" />Save preset</button>
         {saveMessage && <span className="status-note" role="status">{saveMessage}</span>}
       </div>
 

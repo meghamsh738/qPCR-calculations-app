@@ -2898,3 +2898,204 @@ table,
     flex: 1 1 auto;
   }
 }
+/* Suite accent and a plate preview kept beside the settings that shape it. */
+:root {
+  --accent: #285d8e;
+  --accent-strong: #194570;
+  --accent-soft: rgba(40, 93, 142, 0.11);
+  --accent-weak: rgba(40, 93, 142, 0.09);
+  --accent-border: rgba(40, 93, 142, 0.29);
+  accent-color: var(--accent);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(285px, 0.8fr);
+  align-items: center;
+  border-color: var(--accent-border);
+  background:
+    radial-gradient(ellipse at 93% 6%, rgba(40, 93, 142, 0.1), transparent 50%),
+    var(--surface);
+}
+
+.planner-title-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.planner-title-lockup h1 {
+  color: var(--text);
+}
+
+.planner-plate-icon {
+  display: grid;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 16px;
+}
+
+.planner-plate-icon svg {
+  display: block;
+  width: 43px;
+  height: 43px;
+}
+
+.planner-well {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: .55;
+}
+
+.planner-plate-icon:hover .planner-well,
+.planner-plate-icon:focus-visible .planner-well {
+  animation: well-glow 260ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+.planner-plate-icon:hover .planner-well-two { animation-delay: 35ms; }
+.planner-plate-icon:hover .planner-well-three { animation-delay: 70ms; }
+.planner-plate-icon:hover .planner-well-four { animation-delay: 105ms; }
+
+@keyframes well-glow {
+  from { opacity: .55; transform: scale(.87); }
+  65% { opacity: 1; transform: scale(1.24); }
+  to { opacity: .72; transform: scale(1); }
+}
+
+.planner-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(350px, .82fr);
+  align-items: start;
+  gap: var(--s-4);
+  width: min(var(--content-max), 100%);
+  margin: 0 auto;
+}
+
+.planner-workspace > .shell {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.planner-preview-column {
+  position: sticky;
+  top: calc(var(--easylab-suite-shell-offset, 0px) + var(--s-4));
+  min-width: 0;
+}
+
+.planner-workspace .plate-preview-card {
+  margin-bottom: var(--s-4);
+  border-color: var(--accent-border);
+  box-shadow: 0 12px 30px rgba(26, 54, 76, .08);
+}
+
+.planner-workspace .plate-grid-wrapper {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.planner-workspace .well-square {
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.planner-workspace .well-square:hover {
+  position: relative;
+  z-index: 1;
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 4px 9px rgba(20, 42, 62, .18);
+}
+
+.page :is(button.primary, .tabs button.active, .primary-workflow-tabs .tab.active) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.page :is(button.primary, .tabs button.active, .primary-workflow-tabs .tab.active):hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.page :is(button, .tab, .file-pick-button, .package-details > summary) {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+
+.action-glyph {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -3px;
+  color: currentColor;
+}
+
+.action-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.page button:has(.action-glyph),
+.page .file-pick-button:has(.action-glyph) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.page :is(button, .file-pick-button):active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.page :is(input, select, textarea):focus-visible {
+  outline: 3px solid rgba(40, 93, 142, .24);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+@media (max-width: 1120px) {
+  .planner-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planner-preview-column {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planner-plate-icon {
+    flex-basis: 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+
+  .planner-plate-icon svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planner-well {
+    animation: none;
+    transform: none;
+    opacity: .75;
+  }
+
+  .planner-workspace .well-square,
+  .page :is(button, .tab, .file-pick-button, .package-details > summary) {
+    transition: none;
+  }
+}
