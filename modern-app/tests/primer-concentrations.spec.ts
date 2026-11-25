@@ -71,7 +71,7 @@ test('primer selector updates computed concentrations and displayed volumes', as
   await page.goto('/')
   await expect(page).toHaveURL('http://127.0.0.1:19512/')
   await expect(page).toHaveTitle('qPCR Planner · EasyLab Next')
-  await expect(page.getByRole('heading', { name: 'qPCR plate plans without guesswork' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'qPCR Planner', exact: true })).toBeVisible()
   if (await page.getByTestId('setup-overlay').isVisible()) {
     await page.getByTestId('setup-finish').click()
   }

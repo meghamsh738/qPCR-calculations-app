@@ -272,7 +272,7 @@ test('recipe results hide stale values and ignore a delayed response after an ed
 test('planner edits, saves and reopens a local experiment and exports stable analysis IDs', async ({ page }) => {
   await page.goto(appBase)
   await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; } .signature { display: none !important; }' })
-  await expect(page.getByRole('heading', { name: 'qPCR plate plans without guesswork' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'qPCR Planner', exact: true })).toBeVisible()
   if (await page.getByTestId('setup-overlay').isVisible()) {
     await page.getByTestId('setup-finish').click()
     await expect(page.getByTestId('setup-overlay')).toBeHidden()

@@ -155,7 +155,7 @@ test('qPCR planner flow', async ({ page, request }) => {
   await waitForApi(request)
   await page.goto('/')
   await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; } .signature { display: none !important; }' })
-  await page.getByText('qPCR plate plans without guesswork').waitFor({ timeout: 60000 })
+  await page.getByRole('heading', { name: 'qPCR Planner', exact: true }).waitFor({ timeout: 60000 })
 
   const setupOverlay = page.getByTestId('setup-overlay')
   if (await setupOverlay.isVisible()) {
@@ -210,7 +210,7 @@ test('pasted samples keep extra columns in output table', async ({ page, request
   await waitForApi(request)
   await page.goto('/')
   await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; } .signature { display: none !important; }' })
-  await page.getByText('qPCR plate plans without guesswork').waitFor({ timeout: 60000 })
+  await page.getByRole('heading', { name: 'qPCR Planner', exact: true }).waitFor({ timeout: 60000 })
 
   const setupOverlay = page.getByTestId('setup-overlay')
   if (await setupOverlay.isVisible()) {
