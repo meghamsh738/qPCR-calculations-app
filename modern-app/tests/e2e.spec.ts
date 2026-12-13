@@ -174,8 +174,9 @@ test('qPCR planner flow', async ({ page, request }) => {
   const outputCard = page.getByTestId('output-card')
   const masterCard = page.getByTestId('master-card')
   const notesCard = page.getByTestId('notes-card')
-  // SampleId namespaces are intentionally random per experiment; mask every displayed identity in golden screenshots.
-  const sampleIdCells = page.getByTestId('sample-identity')
+  // Hide only the random IDs. Locator masks extend beyond a scrollable table
+  // and would conceal unrelated results below the last visible row.
+  await page.addStyleTag({ content: '[data-testid="sample-identity"] { color: transparent !important; }' })
 
   // Initial plan view (before compute) + plan card
   await expect(page).toHaveScreenshot('plan_view.png', { fullPage: true })
@@ -191,11 +192,11 @@ test('qPCR planner flow', async ({ page, request }) => {
   await expect(previewCard).toHaveScreenshot('plate_preview.png')
 
   // Full page after compute (layout + mix)
-  await expect(page).toHaveScreenshot('layout_full.png', { fullPage: true, mask: [sampleIdCells], maskColor: '#ffffff' })
-  await expect(page).toHaveScreenshot('example_run.png', { fullPage: true, mask: [sampleIdCells], maskColor: '#ffffff' })
+  await expect(page).toHaveScreenshot('layout_full.png', { fullPage: true })
+  await expect(page).toHaveScreenshot('example_run.png', { fullPage: true })
 
   // Layout/output card
-  await expect(outputCard).toHaveScreenshot('output_tab.png', { mask: [sampleIdCells], maskColor: '#ffffff' })
+  await expect(outputCard).toHaveScreenshot('output_tab.png')
 
   // Master mix card
   await expect(masterCard).toHaveScreenshot('master_mix.png')

@@ -1,0 +1,221 @@
+/* A working plate and its inputs share the same page. */
+.plate-studio.page {
+  --ink: #14332f; --sub: #546962; --rule: #d3ded7; --green: #076453;
+  --accent: var(--green); --accent-strong: #034f43; --border: var(--rule);
+  --paper: #fafaf6; --body-face: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --book: 'Iowan Old Style', Georgia, serif;
+  background: var(--paper); color: var(--ink);
+  font: 15px/1.45 var(--body-face);
+  padding: clamp(18px,2.1vw,36px) max(3.2vw, (100% - 1570px) / 2) 44px;
+}
+.plate-studio * { box-sizing: border-box; }
+.plate-studio :is(button,input,select,textarea,summary,label,.muted,.muted-small,.control,.kicker) {
+  font-family: var(--body-face); letter-spacing: normal;
+}
+.plate-studio :is(button,summary,select) { cursor: pointer; }
+.plate-studio .shell { width: auto; max-width: none; padding: 0; margin: 0 0 18px; min-width: 0; }
+.plate-studio .plan-mast, .plate-studio .plan-name, .plate-studio .setup-heading,
+.plate-studio .plate-summary,.plate-studio .sample-method,.plate-studio .well-readout,
+.plate-studio .map-key,.plate-studio .map-key span { display: flex; align-items: center; gap: 12px; }
+.plate-studio .plan-mast { flex-wrap: wrap; margin-bottom: 5px; }
+.plate-studio .plan-name { margin-right: auto; min-width: 0; flex-wrap: wrap; }
+.plate-studio .plan-name h1 {
+  margin: 0; font: 400 clamp(32px,3vw,46px)/1.08 var(--book);
+  color: var(--ink); letter-spacing: -.038em;
+}
+.plate-studio .plan-name input.plan-file {
+  width: clamp(131px, 16vw, 290px); max-width: 100%; padding: 6px 11px; font-size: 15px;
+  color: var(--sub); background: transparent; border: 1px solid transparent;
+  border-left-color: #bdccc3; border-radius: 0; box-shadow: none;
+}
+.plate-studio .plan-name input.plan-file:is(:hover,:focus) { background: white; border-radius: 7px; border-color: #9ab7aa; }
+.plate-studio.page :is(button,select) { text-transform: none; }
+.plate-studio .plan-mast .tabs {
+  display: inline-flex; margin: 0; padding: 4px; background: #e8eee8; border: 0;
+  border-radius: 11px; gap: 3px; width: auto; box-shadow: none;
+}
+.plate-studio .plan-mast .tabs button.tab {
+  min-height: 34px; width: auto; max-width: none; flex: none; white-space: nowrap; background: transparent; padding: 7px 16px; color: var(--sub);
+  border: 0; border-radius: 8px; box-shadow: none; font-size: 14px; font-weight: 560;
+}
+.plate-studio .plan-mast .tabs button.tab.active {
+  background: white; color: var(--green); box-shadow: 0 1px 5px #132f281c;
+}
+.plate-studio details.package-details,.plate-studio details.format-guide {
+  margin: 0; padding: 0; background: transparent; border: none; border-radius: 0; box-shadow: none;
+}
+.plate-studio details:is(.format-guide,.package-details) > summary {
+  display: list-item; padding: 6px 0; color: var(--green); background: transparent;
+  list-style: disclosure-closed inside; font-size: 14px; font-weight: 540; line-height: 1.4;
+}
+.plate-studio details[open] > summary { list-style-type: disclosure-open; }
+.plate-studio .plan-files { margin-bottom: 12px; }
+.plate-studio .package-panel { background: white; padding: 16px; border: 1px solid var(--rule); border-radius: 10px; }
+.plate-studio .planner-workspace {
+  display: grid; grid-template-columns: minmax(404px,.85fr) minmax(0,1.15fr); gap: clamp(24px,3.8vw,60px);
+  width: 100%; max-width: none; padding: 0; margin: 0 0 32px; align-items: start;
+}
+.plate-studio .planner-workspace .shell { margin: 0; padding: 0; }
+.plate-studio .planner-workspace .grid-2.tall { display: flex; flex-direction: column; gap: 20px; }
+.plate-studio .planner-workspace .grid-2.tall > .card {
+  width: 100%; min-width: 0; margin: 0; padding: 18px 0 0; gap: 12px;
+  background: transparent; border: 0; border-top: 1px solid var(--rule);
+  box-shadow: none; border-radius: 0; display: block; min-height: 0;
+}
+.plate-studio .setup-heading { margin: 0 0 12px; justify-content: space-between; }
+.plate-studio .setup-heading h2,.plate-studio .shell .section-head h2, .plate-studio .recipe-workflow h2 {
+  font: 400 28px/1.12 var(--book); margin: 0;
+  letter-spacing: -.025em; color: var(--ink);
+}
+.plate-studio .setup-heading .entry-count { color: var(--green); font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.plate-studio .planner-workspace .big-field {
+  min-height: auto; width: 100%; display: grid; gap: 4px; padding: 0;
+  box-shadow: none; margin: 0; border: 0; background: none;
+}
+.plate-studio .sample-method { justify-content: space-between; flex-wrap: wrap; margin: 0 0 6px; }
+.plate-studio .sample-method > span { color: var(--sub); font-size: 13px; }
+.plate-studio .method-switch { position: relative; display: inline-flex; padding: 3px; gap: 0; border-radius: 9px; background: #e6eee7; }
+.plate-studio .method-switch button {
+  min-height: 32px; border: 0; box-shadow: none; background: transparent;
+  padding: 5px 14px; border-radius: 7px; color: #475f55; font-size: 14px; font-weight: 540;
+}
+.plate-studio .method-switch button[aria-pressed=true] { background: white; color: var(--green); box-shadow: 0 1px 3px #132f2822; }
+.plate-studio .method-switch button:focus-visible { outline: 3px solid #368a76; outline-offset: 3px; }
+.plate-studio .big-field textarea.textarea.large {
+  display: block; margin: 0 0 4px; padding: 12px 15px; width: 100%; height: 100px; min-height: 76px;
+  max-height: 44vh; resize: vertical; font: 15px/1.5 var(--body-face);
+  color: var(--ink); background: white; border: 1px solid #b8cbc1; border-radius: 10px;
+}
+.plate-studio textarea::placeholder { color: #6a7e75; }
+.plate-studio .format-guide .helper { box-shadow: none; padding: 14px; }
+.plate-studio .planner-workspace .gene-table { border: 0; background: transparent; box-shadow: none; padding: 0; display: grid; gap: 8px; }
+.plate-studio .gene-table :is(.gene-header,.gene-row) {
+  background: none; padding: 0; margin: 0; display: grid; align-items: center;
+  grid-template-columns: minmax(0,1.4fr) minmax(0,1.15fr) minmax(0,1fr) 36px; gap: 9px; border: 0; min-width: 0;
+}
+.plate-studio .gene-header span,.plate-studio .control > span {
+  font: 540 13px/1.3 var(--body-face); letter-spacing: normal; color: var(--sub); text-transform: none;
+}
+.plate-studio .planner-workspace :is(.gene-row,.control) :is(input:not([type=checkbox]),select),
+.plate-studio .plate-picker select {
+  font-size: 15px; font-weight: 450; color: var(--ink); background-color: white; min-width: 0; width: 100%;
+  min-height: 37px; padding: 7px 10px; border-radius: 8px; border: 1px solid #c5d4cb; box-shadow: none;
+}
+.plate-studio .gene-table .gene-row button.ghost {
+  display: grid; place-items: center; min-height: 36px; font-size: 13px; color: #6d5951; border: 0; padding: 6px 0; background: transparent; min-width: 0; box-shadow: none;
+}
+.plate-studio .gene-table .gene-row button.ghost:hover { background: #f7e9e3; color: #872e23; }
+.plate-studio .gene-actions { padding: 0; margin: 0; display: flex; justify-content: start; }
+.plate-studio .gene-actions button.ghost { font-size: 14px; font-weight: 600; color: var(--green); background: none; border: 0; padding: 6px 0; box-shadow: none; }
+.plate-studio .run-heading { border-top: 1px solid var(--rule); margin-top: 15px; padding-top: 18px; }
+.plate-studio .planner-workspace .run-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.plate-studio .planner-workspace .control { display: grid; padding: 0; background: transparent; gap: 6px; border: 0; min-width: 0; }
+.plate-studio .run-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 0; }
+.plate-studio .run-checks .control { display: inline-flex; flex-direction: row-reverse; gap: 6px; align-items: center; }
+.plate-studio .run-checks input { margin: 0; width: 16px; height: 16px; accent-color: var(--green); }
+.plate-studio .planner-preview-column { position: sticky; top: calc(var(--easylab-suite-shell-offset, 0px) + 12px); align-self: start; }
+.plate-studio .planner-workspace .plate-preview-card {
+  border-radius: 19px; border: 1px solid var(--rule); padding: clamp(18px,1.7vw,28px);
+  box-shadow: 0 5px 18px #204a3a08; background: #fff; margin: 0; display: block; min-width: 0;
+}
+.plate-studio .plate-heading { margin-bottom: 17px; flex-wrap: wrap; }
+.plate-studio .plate-heading h2 { font-size: 32px; }
+.plate-studio .plate-caption { display: block; margin-top: 5px; color: var(--sub); font-size: 14px; }
+.plate-studio .plate-heading button.primary {
+  background: var(--green); color: white; font: 580 15px/1.3 var(--body-face);
+  padding: 12px 20px; border: 0; border-radius: 10px; box-shadow: none; min-height: 42px;
+}
+.plate-studio .plate-heading button.primary:disabled { opacity: .6; cursor: wait; }
+.plate-studio .plate-summary { border-top: 1px solid var(--rule); padding: 14px 0; color: var(--sub); font-size: 14px; }
+.plate-studio .plate-picker { margin-right: auto; }
+.plate-studio .plate-picker .muted-small { font-size: 15px; font-weight: 570; color: var(--ink); }
+.plate-studio .occupancy { height: 6px; width: 75px; background: #e2ebe4; border-radius: 4px; overflow: hidden; }
+.plate-studio .occupancy i { display: block; height: 100%; background: #159075; }
+.plate-studio .plate-tray {
+  width: 100%; max-width: max(475px,calc(148vh - 702px)); margin-inline: auto;
+  padding: clamp(10px,1.3vw,20px) clamp(10px,1.3vw,20px) clamp(14px,1.5vw,25px) 9px;
+  background: linear-gradient(140deg,#e1f1e9,#eef5ee 55%,#d1e4dc);
+  border: 1px solid #b3cdc0; border-radius: 16px 16px 24px 16px;
+  box-shadow: inset 0 2px 0 #fff, inset 0 -4px 1px #b5cfc4,0 5px 7px #1846370c;
+}
+.plate-studio .tray-grid { display: grid; width: 100%; align-items: center; gap: clamp(3px,.41vw,7px); }
+.plate-studio .tray-line { display: contents; }
+.plate-studio .tray-line > span { text-align: center; color: #46685d; font: 540 clamp(10px,.87vw,14px)/1.3 var(--body-face); font-variant-numeric: tabular-nums; }
+.plate-studio .tray-line .well-square {
+  width: 100%; min-width: 0; height: auto; min-height: 0; padding: 0; cursor: crosshair;
+  aspect-ratio: 1; background: #fffcf4; border-radius: 50%; border: 1px solid #91b4a7;
+  box-shadow: inset 0 2px 3px #2b62532b,0 1px 1px #fff;
+}
+.plate-studio .tray-line .well-square[data-filled=true] { border-color: #16332d47; box-shadow: inset 0 0 0 2px #ffffff42; }
+.plate-studio .tray-line .well-square:is(:focus-visible,[data-inspected=true]) {
+  outline: 2px solid #0a574c; outline-offset: 2px; z-index: 1;
+}
+.plate-studio .well-explorer { display: flex; flex-direction: column; }
+.plate-studio .well-readout { order: -1; padding: 0 0 14px; overflow-wrap: anywhere; min-height: 58px; }
+.plate-studio .well-readout > strong {
+  display: grid; flex: 0 0 49px; height: 44px; place-items: center;
+  border-radius: 10px; background: #e7f2e7; color: #124e42; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+.plate-studio .well-readout b { display: block; font-size: 15px; }
+.plate-studio .well-readout span { font-size: 14px; color: var(--sub); }
+.plate-studio .well-readout em { margin-left: auto; font-size: 13px; color: #8e4a1b; }
+.plate-studio .map-key { gap: 8px 17px; padding-top: 15px; font-size: 13px; flex-wrap: wrap; color: var(--sub); }
+.plate-studio .map-key span { gap: 6px; overflow-wrap: anywhere; }
+.plate-studio .map-key i { width: 11px; height: 11px; flex-shrink: 0; border-radius: 50%; }
+.plate-studio .key-empty { border: 1px solid #93ada3; background: #fffcf4; }
+.plate-studio .shell > .card:not(.plate-preview-card) { box-shadow: none; }
+.plate-studio .shell > .card:not(.plate-preview-card,.planner-workspace *) { border: 1px solid var(--rule); border-radius: 14px; padding: clamp(16px,2vw,32px); }
+.plate-studio .shell .empty { border: 1px dashed #c7d7cd; padding: 20px; text-align: left; min-height: 0; background: #f6f9f5; }
+.plate-studio table.data { border-collapse: separate; border-spacing: 0; font: 14px/1.4 var(--body-face); color: var(--ink); }
+.plate-studio table.data :is(th,td) { padding: 10px 12px; }
+.plate-studio table.data th { color: #335d50; font-size: 13px; background: #eaf3ec; }
+.plate-studio .table-wrap, .plate-studio .table-scroll { border-radius: 10px; }
+@media (max-width: 970px) {
+  .plate-studio .planner-workspace { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .plate-studio .planner-preview-column { position: static; }
+  .plate-studio .plan-name { width: 100%; }
+}
+@media (max-width: 580px) {
+  .plate-studio.page { padding: 18px 14px; }
+  .plate-studio .plan-name { gap: 6px; }
+  .plate-studio .plan-name input.plan-file { font-size: 14px; }
+  .plate-studio .plan-name h1 { font-size: 29px; }
+  .plate-studio .plan-mast .tabs button.tab { padding-inline: 8px; font-size: 13px; }
+  .plate-studio .gene-table :is(.gene-header,.gene-row) { grid-template-columns: 1.1fr 1.1fr .8fr 34px; gap: 5px; }
+  .plate-studio .planner-workspace .gene-row :is(input,select) { font-size: 13px; padding-inline: 5px; }
+  .plate-studio .run-fields.controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .plate-studio .planner-workspace .plate-preview-card { padding: 14px; }
+  .plate-studio .plate-tray { overflow: auto; }
+  .plate-studio .tray-grid { min-width: 440px; }
+  .plate-studio .tray-line .well-square { min-height: 0; }
+  .plate-studio .occupancy { display: none; }
+}
+
+/* Keep review and export reachable with hundreds of wells. */
+@media screen {
+  .plate-studio [data-testid="output-card"] .table-scroll { max-height: clamp(310px, 56vh, 590px); }
+  .plate-studio [data-testid="output-card"] .table-scroll thead th { position: sticky; top: 0; z-index: 1; }
+  .plate-studio .table-scroll:focus-visible { outline: 3px solid #198575; outline-offset: -3px; }
+}
+
+.plate-studio .plan-mast .tabs button.tab:hover:not(.active) { background: #dce8df; color: var(--ink); }
+.plate-studio .shell .section-head h2, .plate-studio .recipe-workflow h2,
+.plate-studio .recipe-summary-line .pill, .plate-studio .recipe-workflow .chip { text-transform: none; }
+.plate-studio .recipe-workflow :is(.recipe-toolbar .control, .recipe-fields .field, .recipe-save-row .field) {
+  display: grid; padding: 0; gap: 7px; background: none; border: 0; box-shadow: none;
+}
+.plate-studio .recipe-workflow :is(.recipe-toolbar, .recipe-fields, .recipe-save-row, .recipe-components-table)
+:is(input:not([type=checkbox]), select) {
+  border-radius: 8px; border: 1px solid #becfc4; min-height: 38px; min-width: 0;
+  padding: 7px 10px; font-size: 15px; color: var(--ink); background: white; box-shadow: none;
+}
+.plate-studio .recipe-workflow .recipe-fields { gap: 17px; }
+.plate-studio .recipe-workflow :is(.recipe-toolbar,.recipe-fields) label > span {
+  color: #35584c; font-size: 14px; letter-spacing: 0; font-weight: 540;
+}
+.plate-studio .recipe-workflow .recipe-components-table { min-width: 1180px; }
+.plate-studio .recipe-workflow .recipe-components-table input[type=number] { min-width: 95px; }
+.plate-studio td[data-testid="sample-identity"] {
+  font: 12px/1.45 ui-monospace, Menlo, monospace;
+  color: #485e56;
+}

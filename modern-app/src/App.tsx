@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import './Planner.css'
+import { WellExplorer } from './WellExplorer'
 import { cdnaSampleLines, readCdnaHandoff, type CdnaHandoff } from './cdnaHandoff'
 import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
 import RecipeWorkflow, { type Chemistry, type Recipe, type RecipePreset, type PlannedMix } from './RecipeWorkflow'
@@ -557,7 +559,7 @@ function App() {
     []
   )
 
-  const hasAnyWells = filteredLayout.length > 0
+  const inputCount = usePasted ? sampleText.split('\n').filter(line => line.trim()).length : numSamples
 
   const schematicCells = useMemo(() => {
     const map = new Map<string, LayoutRow>()
@@ -568,14 +570,14 @@ function App() {
   const genePalette = useMemo(() => {
     const genesOrdered = Array.from(new Set(layout.map(l => l.Gene))).sort()
     const palette: Record<string, string> = {}
+    const sampleTones = ['#d75953', '#c8ae2c', '#65ad47', '#0b9983', '#355db1', '#c34a8d']
     genesOrdered.forEach((g, idx) => {
-      const hue = (idx * 57) % 360 // spread hues
-      palette[g] = `hsl(${hue}deg 75% 55%)`
+      palette[g] = sampleTones[idx] ?? `hsl(${(idx * 137.5) % 360}deg 62% 44%)`
     })
     return palette
   }, [layout])
 
-  const cellColor = (cell?: LayoutRow | null) => {
+  const cellColor = (cell?: Pick<LayoutRow, 'Type' | 'Gene'> | null) => {
     if (!cell) return CONTROL_COLORS.Empty
     if (cell.Type === 'Sample') return genePalette[cell.Gene] || CONTROL_COLORS.Sample
     return CONTROL_COLORS[cell.Type] || CONTROL_COLORS.Sample
@@ -1007,7 +1009,7 @@ function App() {
   const geneCount = genes.filter(g => g.name.trim()).length
 
   return (
-    <div className="page">
+    <div className="page plate-studio">
       {setupOpen && (
         <div className="modal-overlay" data-testid="setup-overlay">
           <div className="modal setup-modal">
@@ -1117,54 +1119,20 @@ function App() {
         </div>
       )}
 
-      <div className="hero">
-        <div className="hero-text">
-          <div className="tag">{plateFormat}-well · QuantStudio 5</div>
-          <div className="planner-title-lockup">
-            <span className="planner-plate-icon" aria-hidden="true">
-              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect x="4.75" y="7.75" width="38.5" height="32.5" rx="7.25" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M14 16h20M14 23h20M14 30h20M14 37h20" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" opacity=".35" />
-                <circle className="planner-well planner-well-one" cx="14" cy="16" r="2.25" fill="currentColor" />
-                <circle className="planner-well planner-well-two" cx="20.7" cy="16" r="2.25" fill="currentColor" />
-                <circle className="planner-well planner-well-three" cx="27.4" cy="16" r="2.25" fill="currentColor" />
-                <circle className="planner-well planner-well-four" cx="34" cy="16" r="2.25" fill="currentColor" />
-                <path d="M14 23h20M14 30h20M14 37h20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".52" />
-              </svg>
-            </span>
-            <h1>qPCR Planner</h1>
-          </div>
-          <p className="lede">
-            Paste samples, list genes with chemistry, set replicates and controls, and get plate layouts plus master-mix totals.
-            You can assign a gene to a specific plate or move it later.
-          </p>
-          <div className="pill-row">
-            <span className="pill">{plateFormat === 96 ? '8 × 12' : '16 × 24'} grid</span>
-            <span className="pill">Adjacent replicates</span>
-            <span className="pill">Per-gene plate overrides</span>
-            {isDesktop && <button className="ghost" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings">Storage settings</button>}
-          </div>
+      <header className="plan-mast" data-testid="planner-start">
+        <div className="plan-name">
+          <h1>qPCR Planner</h1>
+          <input className="plan-file" aria-label="Plan title" title="Rename plan"
+            value={experimentName} onChange={event => setExperimentName(event.target.value)} placeholder="Untitled plan" />
         </div>
-        <div className="hero-meta">
-          <p className="kicker">Fixed per run</p>
-          <div className="meta-grid">
-            <div className="meta-card"><p>Replicates</p><strong>{replicates}×</strong></div>
-            <div className="meta-card"><p>Standards</p><strong>{numStandards}</strong></div>
-            <div className="meta-card"><p>Pos controls</p><strong>{numPos}</strong></div>
-            <div className="meta-card"><p>Overage</p><strong>{overagePct}%</strong></div>
-          </div>
-          <p className="muted">Same-chemistry genes pack together when they fit. SYBR and TaqMan use separate plates; each gene block starts at column 1.</p>
-        </div>
-      </div>
-
-      <div className="shell">
         <div className="tabs primary-workflow-tabs" aria-label="Planner workflow">
-          <button className={`tab ${activeView === 'plan' ? 'active' : ''}`} type="button" aria-pressed={activeView === 'plan'} onClick={() => setActiveView('plan')}>Plate layout</button>
+          <button className={`tab ${activeView === 'plan' ? 'active' : ''}`} type="button" aria-pressed={activeView === 'plan'} onClick={() => setActiveView('plan')} data-testid="plate-tab">Plate layout</button>
           <button className={`tab ${activeView === 'recipe' ? 'active' : ''}`} type="button" aria-pressed={activeView === 'recipe'} onClick={() => setActiveView('recipe')} data-testid="recipe-tab">Reaction recipe</button>
         </div>
-      </div>
+        {isDesktop && <button className="ghost" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings">Storage settings</button>}
+      </header>
 
-      <div className="shell">
+      <div className="shell plan-files">
         <details className="package-details">
           <summary>Saved experiments and packages</summary>
           <div className="package-panel">
@@ -1208,33 +1176,21 @@ function App() {
       <div className="planner-workspace">
       <div className="shell grid-2 tall">
         <section className="card" data-testid="samples-card">
-          <div className="section-head">
-            <div>
-              <p className="kicker">Step 1 · Samples</p>
-              <h2>Paste list or use count</h2>
-              <p className="muted">Headerless list, one per line. Multiple columns ok (tab/comma/space) — first is label, rest show in output.</p>
-            </div>
+          <div className="setup-heading">
+            <h2>Samples</h2>
+            <span className="entry-count" aria-live="polite">{inputCount} {inputCount === 1 ? 'sample' : 'samples'}</span>
           </div>
-
           <div className="field big-field">
-            <div className="field-top">
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={usePasted}
-                  onChange={(e) => handleSampleModeChange(e.target.checked)}
-                  data-testid="samples-mode-toggle"
-                />
-                <span className="toggle-ui" />
-                <span className="toggle-label">Use pasted samples</span>
-              </label>
-              {!usePasted && (
-                <div className="muted">Count: {numSamples}</div>
-              )}
+            <div className="sample-method">
+              <div className="method-switch" role="group" aria-label="Sample entry" data-testid="samples-mode-toggle">
+                <button type="button" aria-pressed={usePasted} onClick={() => handleSampleModeChange(true)}>Paste IDs</button>
+                <button type="button" aria-pressed={!usePasted} onClick={() => handleSampleModeChange(false)}>Use count</button>
+              </div>
+              <span>{usePasted ? 'One sample per line' : 'Numbered automatically'}</span>
             </div>
             {usePasted ? (
               <textarea
-                className="textarea large"
+                className="textarea large" aria-label="Sample IDs" placeholder={'Paste sample IDs here, without a header.\nOptional second column for group.'}
                 value={sampleText}
                 onChange={(e) => handleSampleTextChange(e.target.value)}
                 data-testid="samples-textarea"
@@ -1279,6 +1235,8 @@ function App() {
                 </>}
               </div>
             </details>
+            <details className="format-guide">
+              <summary>List format and help</summary>
             <p className="help">Format: label [col2] [col3] … (col2 becomes Group if it is the only extra column).</p>
             <div className="helper">
               <div className="helper-head">
@@ -1295,20 +1253,55 @@ function App() {
               </div>
               <pre className="prompt-block">Convert my table to a plain list of sample labels, one per line, no header. Trim whitespace, keep order, no invented rows. Output text only.</pre>
             </div>
+            </details>
           </div>
 
         </section>
 
         <section className="card" data-testid="genes-card">
-          <div className="section-head">
-            <div>
-              <p className="kicker">Step 2 · Genes & controls</p>
-              <h2>Chemistry, replicates, controls</h2>
-              <p className="muted">Add genes, choose chemistry, and optionally pin a gene to a later plate.</p>
+          <div className="setup-heading">
+            <h2>Genes</h2><span className="entry-count">{geneCount} {geneCount === 1 ? 'target' : 'targets'}</span>
+          </div>
+          <div className="gene-table">
+            <div className="gene-header">
+              <span>Gene</span><span>Chemistry</span><span>Plate override</span><span></span>
+            </div>
+            {genes.map(g => (
+              <div key={g.id} className="gene-row">
+                <input
+                  className="gene-input"
+                  value={g.name}
+                  onChange={(e) => updateGene(g.id, { name: e.target.value })}
+                  aria-label={`Gene name ${g.id}`} placeholder="Gene name"
+                />
+                <select
+                  aria-label={`Chemistry for gene ${g.id}`} value={g.chemistry}
+                  onChange={(e) => updateGene(g.id, { chemistry: e.target.value as GeneEntry['chemistry'] })}
+                >
+                  <option value="SYBR">SYBR</option>
+                  <option value="TaqMan">TaqMan</option>
+                </select>
+                <input
+                  className="gene-input"
+                  type="number"
+                  aria-label={`Plate override for gene ${g.id}`} value={g.overridePlate ?? ''}
+                  onChange={(e) => updateGene(g.id, { overridePlate: e.target.value ? parseInt(e.target.value, 10) : '' })}
+                  placeholder="e.g., 2"
+                />
+                <button className="ghost" aria-label={`Remove gene ${g.name || g.id}`} title="Remove gene" onClick={() => removeGene(g.id)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M9 6V3h6v3m-10 0 1.4 14a1 1 0 0 0 1 1h9.2a1 1 0 0 0 1-1L19 6M10 10v7m4-7v7"/>
+                  </svg>
+                </button>
+              </div>
+            ))}
+            <div className="gene-actions">
+              <button className="ghost" onClick={addGene}>+ Add gene</button>
             </div>
           </div>
 
-          <div className="controls">
+          <div className="setup-heading run-heading"><h2>Run settings</h2></div>
+          <div className="controls run-fields">
             <label className="control">
               <span># Standards</span>
               <input
@@ -1350,7 +1343,7 @@ function App() {
             </label>
           </div>
 
-          <div className="controls">
+          <div className="controls run-checks">
             <label className="control">
               <span>GAPDH separate plate</span>
               <input
@@ -1364,70 +1357,22 @@ function App() {
             <label className="control"><span>Include RNA−</span><input type="checkbox" checked={includeRnaNeg} onChange={(e) => setIncludeRnaNeg(e.target.checked)} /></label>
           </div>
 
-          <div className="gene-table">
-            <div className="gene-header">
-              <span>Gene</span><span>Chemistry</span><span>Move to plate #</span><span></span>
-            </div>
-            {genes.map(g => (
-              <div key={g.id} className="gene-row">
-                <input
-                  className="gene-input"
-                  value={g.name}
-                  onChange={(e) => updateGene(g.id, { name: e.target.value })}
-                  placeholder="Gene name"
-                />
-                <select
-                  value={g.chemistry}
-                  onChange={(e) => updateGene(g.id, { chemistry: e.target.value as GeneEntry['chemistry'] })}
-                >
-                  <option value="SYBR">SYBR</option>
-                  <option value="TaqMan">TaqMan</option>
-                </select>
-                <input
-                  className="gene-input"
-                  type="number"
-                  value={g.overridePlate ?? ''}
-                  onChange={(e) => updateGene(g.id, { overridePlate: e.target.value ? parseInt(e.target.value, 10) : '' })}
-                  placeholder="e.g., 2"
-                />
-                <button className="ghost" onClick={() => removeGene(g.id)}>Remove</button>
-              </div>
-            ))}
-            <div className="gene-actions">
-              <button className="ghost" onClick={addGene}>+ Add gene</button>
-            </div>
-          </div>
-
-          <div className="cta-row">
-            <div className="muted">Genes: {geneCount} · Replicates: {replicates} · Overages affect mix only.</div>
-            <button className="primary" onClick={handleCalculate} disabled={loading || !recipesByChemistry} data-testid="calculate-btn">
-              {loading ? 'Planning…' : 'Compute layout'}
-            </button>
-          </div>
         </section>
       </div>
 
       <div className="shell planner-preview-column">
         <section className="card plate-preview-card" data-testid="preview-card">
-          <div className="section-head">
+          <div className="setup-heading plate-heading">
             <div>
-              <p className="kicker">Preview</p>
-              <h2>Plate layout (computed)</h2>
-              <p className="muted">Full-width schematic using current inputs.</p>
+              <h2>Plate map</h2>
+              <span className="plate-caption">QuantStudio 5 · {plateFormat}-well · {plateRows.length} × {plateCols.length}</span>
             </div>
-            <div className="muted">
-              {plateSummary
-                ? `${plateSummary.used} used · ${plateSummary.empty} empty`
-                : filteredLayout.length
-                  ? `${filteredLayout.length} wells shown`
-                  : 'Compute to preview'}
-            </div>
+            <button className="primary" onClick={handleCalculate} disabled={loading || !recipesByChemistry} data-testid="calculate-btn">
+              {loading ? 'Planning…' : 'Compute layout'}
+            </button>
           </div>
-
-          <div className="mini-plate">
-            <div className="plate-head">
-              <div className="plate-head-left">
-                <span>Plate preview</span>
+          <div className="plate-summary">
+            <div className="plate-picker">
                 {plates.length > 1 ? (
                   <select
                     className="plate-select"
@@ -1438,95 +1383,31 @@ function App() {
                     {plates.map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                 ) : (
-                  <span className="muted-small">({plateFilter || plates[0] || 'Plate 1'})</span>
+                  <span className="muted-small">{plateFilter || plates[0] || 'Plate 1'}</span>
                 )}
-              </div>
-              {plateSummary && (
-              <span className="muted-small">{plateSummary.used}/{wellsPerPlate} used</span>
-              )}
             </div>
-            <div className="plate-shell">
-              <div className="plate-grid-wrapper">
-                <div
-                  className="plate-grid"
-                  aria-label="plate schematic"
-                  style={{
-                    gridTemplateColumns: `46px repeat(${plateCols.length}, minmax(12px, 1fr))`,
-                    gridTemplateRows: `40px repeat(${plateRows.length}, minmax(12px, auto))`,
-                  }}
-                >
-                  <div className="corner" />
-                  {plateCols.map(col => (
-                    <div
-                      key={`h-${col}`}
-                      className="col-head"
-                    >
-                      {col}
-                    </div>
-                  ))}
-                  {plateRows.map((row) => (
-                    <React.Fragment key={row}>
-                      <div className="row-head">
-                        {row}
-                      </div>
-                      {plateCols.map((col) => {
-                        const well = `${row}${col}`
-                        const cell = schematicCells.get(well)
-                        const bg = cellColor(cell)
-                        return (
-                          <div
-                            key={well}
-                            className="well-square"
-                            title={
-                              cell
-                                ? `${well} • ${cell.Gene} (${cell.Type}${cell.Label ? `: ${cell.Label}` : ''})`
-                                : `${well} • Empty`
-                            }
-                            style={{ backgroundColor: bg }}
-                          >
-                            {cell && (
-                              <span className="well-label">
-                                {cell.Label ? cell.Label.slice(0, 4) : cell.Gene.slice(0, 4)}
-                              </span>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
-                {!hasAnyWells && (
-                  <p className="plate-empty-hint">
-                    No layout yet – fill inputs and click <strong>Compute layout</strong>.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="legend">
-              <span><span className="swatch sample" /> Sample (per-gene color)</span>
-              <span><span className="swatch standard" /> Standard</span>
-              <span><span className="swatch positive" /> Positive</span>
-              <span><span className="swatch negative" /> RT− / RNA−</span>
-              <span><span className="swatch blank" /> Blank</span>
-              <span><span className="swatch empty-well" /> Empty</span>
-            </div>
+            <span aria-live="polite">{layout.length > 0 && planIsStale ? 'Recompute to update' : plateSummary ? `${plateSummary.used} used · ${plateSummary.empty} empty` : 'Awaiting layout'}</span>
+            <span className="occupancy"><i style={{width: `${planIsStale ? 0 : 100 * (plateSummary?.used ?? 0) / wellsPerPlate}%`}} /></span>
+          </div>
+          <WellExplorer key={`${plateFormat}-${plateFilter}`} rows={plateRows} cols={plateCols} cells={schematicCells}
+            plate={plateFilter || plates[0] || 'Plate 1'} color={cellColor} stale={planIsStale && layout.length > 0} />
+          <div className="map-key">
+            {Object.entries(genePalette).filter(([gene]) => filteredLayout.some(cell => cell.Type === 'Sample' && cell.Gene === gene))
+              .map(([gene, color]) => <span key={gene}><i style={{ backgroundColor: color }} />{gene}</span>)}
+            {(['Standard', 'Positive', 'Negative', 'Blank'] as const).map(type =>
+              <span key={type}><i style={{ backgroundColor: CONTROL_COLORS[type] }} />{type === 'Negative' ? 'RT− / RNA−' : type}</span>)}
+            <span><i className="key-empty" />Empty</span>
           </div>
         </section>
       </div>
       </div>
 
       <div className="shell">
-        <div className="tabs">
-          <button className="tab active">Output table</button>
-        </div>
-      </div>
-
-      <div className="shell">
         <section className="card" data-testid="output-card">
           <div className="section-head output-head">
             <div>
-              <p className="kicker">Step 3 · Layout</p>
-              <h2>Per-plate wells, genes, and controls</h2>
+              <h2>Well assignments</h2>
+              <p className="muted-small">Per-plate wells, genes, and controls</p>
             </div>
             <div className="output-meta">
               <span className="pill ghost">Plates: {plates.length || 0}</span>
@@ -1561,7 +1442,7 @@ function App() {
               {planIsStale && <p className="warning-note" role="status">The plan or availability values changed. Recompute to refresh these totals and statuses.</p>}
               {templateBudget?.rows.length ? (
                 <div className="table-wrap">
-                  <div className="table-scroll">
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label="Template volume by sample">
                     <table className="data template-budget-table">
                       <thead><tr><th>Sample</th><th>Group</th><th>Sample ID</th><th>Assays</th><th className="num">Wells</th><th className="num">Required (µL)</th><th>Available (µL)</th><th>Status</th></tr></thead>
                       <tbody>
@@ -1648,7 +1529,7 @@ function App() {
 
           {layout.length > 0 && (
             <div className="table-wrap">
-              <div className="table-scroll">
+              <div className="table-scroll" tabIndex={0} role="region" aria-label="Assignments by well">
                 <table className="data layout-table">
                   <thead>
                     <tr>
@@ -1688,7 +1569,7 @@ function App() {
 
       <div className="shell grid-2">
         <section className="card" data-testid="master-card">
-          <div className="section-head"><div><p className="kicker">Master mix totals</p><h2>Per gene</h2></div>
+          <div className="section-head"><div><p className="kicker">By gene</p><h2>Master mix totals</h2></div>
             <div className="button-row master-export-actions">
               <button className="ghost" type="button" onClick={copyMixTSV} disabled={!canFinalizePlan} data-testid="copy-mix-tsv-btn"><ActionGlyph name="copy" />Copy mix TSV</button>
               <button className="ghost" type="button" onClick={exportMixCsv} disabled={!canFinalizePlan} data-testid="export-mix-csv-btn"><ActionGlyph name="export" />Export mix CSV</button>
