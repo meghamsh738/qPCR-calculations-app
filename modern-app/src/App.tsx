@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import './Planner.css'
+import './Focus.css'
 import { WellExplorer } from './WellExplorer'
 import { cdnaSampleLines, readCdnaHandoff, type CdnaHandoff } from './cdnaHandoff'
 import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
@@ -61,6 +62,15 @@ type MixRow = {
 type PrimerSource = 'stock' | 'working'
 
 type SummaryRow = { plate: string; used: number; empty: number }
+type FocusStep = 'samples' | 'targets' | 'plate' | 'mix' | 'export'
+
+const FOCUS_STEPS: Array<{ id: FocusStep; label: string; hint: string }> = [
+  { id: 'samples', label: 'Samples', hint: 'Add sample IDs' },
+  { id: 'targets', label: 'Targets', hint: 'Choose assays and controls' },
+  { id: 'plate', label: 'Plate map', hint: 'Calculate and inspect wells' },
+  { id: 'mix', label: 'Master mix', hint: 'Review reaction volumes' },
+  { id: 'export', label: 'Export', hint: 'Confirm and hand off' },
+]
 
 type TemplateBudgetRow = {
   sample_id: string
@@ -290,6 +300,9 @@ function App() {
   const [genes, setGenes] = useState<GeneEntry[]>(DEFAULT_GENES)
   const [plateFormat, setPlateFormat] = useState<96 | 384>(384)
   const [activeView, setActiveView] = useState<'plan' | 'recipe'>('plan')
+  const [focusStep, setFocusStep] = useState<FocusStep>('samples')
+  const [plateReviewed, setPlateReviewed] = useState(false)
+  const [mixReviewed, setMixReviewed] = useState(false)
   const [recipeChemistry, setRecipeChemistry] = useState<Chemistry>('SYBR')
   const [sampleConcentration, setSampleConcentration] = useState('')
   const [templateAvailableUl, setTemplateAvailableUl] = useState<Record<string, string>>({})
@@ -477,6 +490,7 @@ function App() {
   const tutorialSteps: TutorialStep[] = useMemo(
     () => [
       {
+        workflowStep: 'samples',
         selector: '[data-testid="samples-mode-toggle"]',
         title: 'Choose sample input mode',
         description: 'Pick whether samples come from a pasted list or a numeric sample count.',
@@ -486,6 +500,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'samples',
         selector: '[data-testid="samples-textarea"]',
         title: 'Paste sample list',
         description: 'Provide one sample per line. Extra columns are preserved in output.',
@@ -495,6 +510,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'targets',
         selector: '[data-testid="standards-input"]',
         title: 'Set controls and replicate count',
         description: 'Configure standards, positives, and replicates before planning.',
@@ -504,6 +520,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'targets',
         selector: '[data-testid="gapdh-separate-toggle"]',
         title: 'Gene-level options',
         description: 'Use toggles for GAPDH separation and negative-control inclusion.',
@@ -513,6 +530,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'targets',
         selector: '[data-testid="genes-card"]',
         title: 'Configure gene rows',
         description: 'For each gene set chemistry and optional plate override.',
@@ -522,6 +540,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'plate',
         selector: '[data-testid="calculate-btn"]',
         title: 'Compute layout',
         description: 'Runs placement and mix planning using all current settings.',
@@ -532,6 +551,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'plate',
         selector: '[data-testid="preview-card"]',
         title: 'Validate plate preview',
         description: 'Check occupancy and color-coded well types in the selected plate format.',
@@ -541,6 +561,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'export',
         selector: '[data-testid="output-card"]',
         title: 'Review output table',
         description: 'Inspect the final per-well plan before copy/export.',
@@ -550,6 +571,7 @@ function App() {
         ],
       },
       {
+        workflowStep: 'export',
         selector: '[data-testid="output-copy-tsv-btn"]',
         title: 'Copy TSV (final step)',
         description: 'Copy layout rows for external spreadsheets or lab documents.',
@@ -668,6 +690,7 @@ function App() {
   }
 
   const handlePrimerSourceChange = (source: PrimerSource) => {
+    setMixReviewed(false)
     setPrimerSource(source)
     setRecipesByChemistry((current) => {
       if (!current) return current
@@ -690,6 +713,7 @@ function App() {
   }
 
   const handleOverageChange = (value: number) => {
+    setMixReviewed(false)
     setOveragePct(value)
     setRecipesByChemistry((current) => current ? {
       SYBR: { ...current.SYBR, overage_pct: value },
@@ -698,6 +722,7 @@ function App() {
   }
 
   const handleRecipeChange = (chemistry: Chemistry, recipe: Recipe) => {
+    setMixReviewed(false)
     setOveragePct(recipe.overage_pct)
     setRecipesByChemistry((current) => current ? {
       SYBR: { ...current.SYBR, overage_pct: recipe.overage_pct },
@@ -737,7 +762,10 @@ function App() {
       setSampleHeaders(data.sample_headers || [])
       setTemplateBudget(data.template_budget)
       setLastPlanFingerprint(requestFingerprint)
+      setPlateReviewed(false)
+      setMixReviewed(false)
       if (data.summary.length) setPlateFilter(data.summary[0].plate)
+      setFocusStep('plate')
     } catch (err) {
       if (requestId === planRequestSequence.current) {
         const message = err instanceof Error ? err.message : 'Failed to plan layout'
@@ -878,6 +906,9 @@ function App() {
     setExperimentName(pkg.name)
     setLastPlanFingerprint(null)
     setActiveView('plan')
+    setFocusStep('samples')
+    setPlateReviewed(false)
+    setMixReviewed(false)
     setError(null)
     setPackageStatus(`Opened “${pkg.name}”; recalculating the saved inputs.`)
     fetch(`${API_BASE}/plan`, {
@@ -1007,6 +1038,31 @@ function App() {
   }
 
   const geneCount = genes.filter(g => g.name.trim()).length
+  const isStepComplete = (step: FocusStep) => {
+    if (step === 'samples') return inputCount > 0
+    if (step === 'targets') return Boolean(layout.length > 0 && !planIsStale)
+    if (step === 'plate') return Boolean(plateReviewed && layout.length > 0 && !planIsStale)
+    if (step === 'mix') return Boolean(mixReviewed && recipesByChemistry && recipePlanIssues.length === 0)
+    return canFinalizePlan
+  }
+  const goToStep = (step: FocusStep) => {
+    setFocusStep(step)
+    setActiveView(step === 'mix' ? 'recipe' : 'plan')
+    window.requestAnimationFrame(() => {
+      document.getElementById(`focus-${step}`)?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+  }
+  const completePlateReview = () => {
+    setPlateReviewed(true)
+    goToStep('mix')
+  }
+  const completeRecipeReview = () => {
+    setMixReviewed(Boolean(recipesByChemistry && recipePlanIssues.length === 0))
+    goToStep('export')
+  }
 
   return (
     <div className="page plate-studio">
@@ -1119,21 +1175,16 @@ function App() {
         </div>
       )}
 
-      <header className="plan-mast" data-testid="planner-start">
-        <div className="plan-name">
+      <header className="focus-toolbar" data-testid="planner-start">
+        <div className="focus-title-block">
           <h1>qPCR Planner</h1>
-          <input className="plan-file" aria-label="Plan title" title="Rename plan"
+          <label className="focus-title-label" htmlFor="plan-title">Experiment</label>
+          <input id="plan-title" className="plan-file" aria-label="Plan title" title="Rename plan"
             value={experimentName} onChange={event => setExperimentName(event.target.value)} placeholder="Untitled plan" />
         </div>
-        <div className="tabs primary-workflow-tabs" aria-label="Planner workflow">
-          <button className={`tab ${activeView === 'plan' ? 'active' : ''}`} type="button" aria-pressed={activeView === 'plan'} onClick={() => setActiveView('plan')} data-testid="plate-tab">Plate layout</button>
-          <button className={`tab ${activeView === 'recipe' ? 'active' : ''}`} type="button" aria-pressed={activeView === 'recipe'} onClick={() => setActiveView('recipe')} data-testid="recipe-tab">Reaction recipe</button>
-        </div>
-        {isDesktop && <button className="ghost" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings">Storage settings</button>}
-      </header>
-
-      <div className="shell plan-files">
-        <details className="package-details">
+        <div className="focus-toolbar-actions">
+          <span className="saved-local-status"><i aria-hidden="true" />Working plan</span>
+          <details className="package-details focus-package">
           <summary>Saved experiments and packages</summary>
           <div className="package-panel">
             <label className="field"><span className="kicker">Experiment name</span><input value={experimentName} onChange={(event) => setExperimentName(event.target.value)} data-testid="package-name" /></label>
@@ -1156,8 +1207,11 @@ function App() {
             {packageStatus && <p className="status-note" role="status">{packageStatus}</p>}
             <p className="muted-small">Saved packages and named presets stay in this browser’s local storage or this desktop app profile. Exported packages and CSVs use the browser or operating system download location. Recipe and display settings carry into a new experiment; the sample list and calculated layout are cleared.</p>
           </div>
-        </details>
-      </div>
+          </details>
+          {isDesktop && <button className="focus-settings" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings" aria-label="Storage settings" title="Storage settings">⚙</button>}
+          <button className="primary focus-review-button" type="button" onClick={() => goToStep('export')} disabled={!canFinalizePlan}>Review plan <span aria-hidden="true">→</span></button>
+        </div>
+      </header>
 
       {plannerServiceError && <div className="shell"><div className="alert error" role="alert">{plannerServiceError} Start the isolated qPCR Planner service on port 18512.</div></div>}
 
@@ -1168,16 +1222,40 @@ function App() {
         </div>
       )}
       {activeView === 'plan' && planIsStale && layout.length > 0 && (
-        <div className="shell"><p className="warning-note" role="status">Plan inputs changed after this layout was calculated. Recompute before copying or handing it to qPCR Analysis.</p></div>
+        (focusStep === 'plate' || focusStep === 'export') && <div className="focus-stale"><p className="warning-note" role="status">Plan inputs changed after this layout was calculated. Recompute before copying or handing it to qPCR Analysis.</p></div>
       )}
 
+      <div className="focus-layout">
+      <nav className="focus-step-rail" aria-label="Plan steps">
+        <div className="focus-step-rail-heading">Your plan</div>
+        {FOCUS_STEPS.map((step, index) => {
+          const current = focusStep === step.id
+          const complete = isStepComplete(step.id)
+          return <button key={step.id} className={`focus-step ${current ? 'is-current' : ''} ${complete ? 'is-complete' : ''}`} type="button"
+            onClick={() => goToStep(step.id)} aria-current={current ? 'step' : undefined}
+            aria-pressed={current} data-testid={step.id === 'plate' ? 'plate-tab' : step.id === 'mix' ? 'recipe-tab' : `step-${step.id}`}>
+            <span className="focus-step-number">{complete ? <span aria-label="Complete">✓</span> : String(index + 1).padStart(2, '0')}</span>
+            <span className="focus-step-copy"><strong>{step.label}</strong><small>{step.hint}</small></span>
+          </button>
+        })}
+        <div className="focus-progress-caption"><span>{FOCUS_STEPS.filter(step => isStepComplete(step.id)).length} of 5 ready</span><span className="focus-progress-track"><i style={{ width: `${FOCUS_STEPS.filter(step => isStepComplete(step.id)).length * 20}%` }} /></span></div>
+        <section className="focus-legend" aria-label="Plate legend" hidden={focusStep !== 'plate'}>
+          <h2>Show on plate</h2>
+          {Object.entries(genePalette).filter(([gene]) => filteredLayout.some(cell => cell.Type === 'Sample' && cell.Gene === gene))
+            .map(([gene, color]) => <span key={gene}><i style={{ backgroundColor: color }} />{gene}</span>)}
+          {(['Standard', 'Positive', 'Negative', 'Blank'] as const).map(type =>
+            <span key={type}><i style={{ backgroundColor: CONTROL_COLORS[type] }} />{type === 'Negative' ? 'RT− / RNA−' : type}</span>)}
+          <span><i className="key-empty" />Empty</span>
+        </section>
+      </nav>
+      <main className="focus-main">
       {activeView === 'plan' && <>
 
       <div className="planner-workspace">
-      <div className="shell grid-2 tall">
-        <section className="card" data-testid="samples-card">
+      <div className="shell grid-2 tall" hidden={focusStep !== 'samples' && focusStep !== 'targets'}>
+        <section id="focus-samples" className="card focus-panel" hidden={focusStep !== 'samples'} data-testid="samples-card">
           <div className="setup-heading">
-            <h2>Samples</h2>
+            <div className="focus-panel-title"><span className="focus-overline">Step 01</span><h2>Samples</h2><p>Paste sample IDs or number them automatically.</p></div>
             <span className="entry-count" aria-live="polite">{inputCount} {inputCount === 1 ? 'sample' : 'samples'}</span>
           </div>
           <div className="field big-field">
@@ -1255,12 +1333,12 @@ function App() {
             </div>
             </details>
           </div>
-
+          <div className="focus-step-actions"><span>Step 1 of 5</span><button type="button" className="focus-next-button" onClick={() => goToStep('targets')} data-testid="continue-samples">Continue to targets <b aria-hidden="true">→</b></button></div>
         </section>
 
-        <section className="card" data-testid="genes-card">
+        <section id="focus-targets" className="card focus-panel" hidden={focusStep !== 'targets'} data-testid="genes-card">
           <div className="setup-heading">
-            <h2>Genes</h2><span className="entry-count">{geneCount} {geneCount === 1 ? 'target' : 'targets'}</span>
+            <div className="focus-panel-title"><span className="focus-overline">Step 02</span><h2>Targets & run</h2><p>Set the assays, controls and plate conditions.</p></div><span className="entry-count">{geneCount} {geneCount === 1 ? 'target' : 'targets'}</span>
           </div>
           <div className="gene-table">
             <div className="gene-header">
@@ -1323,13 +1401,6 @@ function App() {
               <span>Mix overage (%)</span>
               <input type="number" value={overagePct} onChange={(e) => handleOverageChange(parseFloat(e.target.value || '0'))} />
             </label>
-          <label className="control">
-            <span>Plate format</span>
-            <select value={plateFormat} onChange={(e) => setPlateFormat(Number(e.target.value) as 96 | 384)} data-testid="plate-format-select">
-              <option value={96}>96-well</option>
-              <option value={384}>384-well</option>
-            </select>
-          </label>
             <label className="control">
               <span>Primer solution</span>
               <select
@@ -1356,56 +1427,52 @@ function App() {
             <label className="control"><span>Include RT−</span><input type="checkbox" checked={includeRtNeg} onChange={(e) => setIncludeRtNeg(e.target.checked)} /></label>
             <label className="control"><span>Include RNA−</span><input type="checkbox" checked={includeRnaNeg} onChange={(e) => setIncludeRnaNeg(e.target.checked)} /></label>
           </div>
-
+          <div className="focus-step-actions"><span>Step 2 of 5</span><button type="button" className="focus-next-button" onClick={() => goToStep('plate')} data-testid="continue-targets">Continue to plate map <b aria-hidden="true">→</b></button></div>
         </section>
       </div>
 
-      <div className="shell planner-preview-column">
-        <section className="card plate-preview-card" data-testid="preview-card">
+      <div className="shell planner-preview-column" hidden={focusStep !== 'plate'}>
+        <section id="focus-plate" className="card plate-preview-card focus-panel" data-testid="preview-card">
           <div className="setup-heading plate-heading">
-            <div>
-              <h2>Plate map</h2>
-              <span className="plate-caption">QuantStudio 5 · {plateFormat}-well · {plateRows.length} × {plateCols.length}</span>
+            <div className="focus-panel-title"><span className="focus-overline">Step 03 · Plate layout</span><h2>Plate map</h2><span className="plate-caption">QuantStudio 5 · {plateFormat}-well · {plateRows.length} rows × {plateCols.length} columns</span></div>
+            <label className="plate-format-control"><span>Format</span><select value={plateFormat} onChange={(e) => setPlateFormat(Number(e.target.value) as 96 | 384)} data-testid="plate-format-select"><option value={96}>96 wells</option><option value={384}>384 wells</option></select></label>
+            <div className="plate-picker">
+              {plates.length > 1 ? (
+                <select
+                  className="plate-select"
+                  value={plateFilter || plates[0] || ''}
+                  onChange={(e) => setPlateFilter(e.target.value)}
+                  aria-label="Select plate for preview"
+                >
+                  {plates.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              ) : (
+                <span className="muted-small">{plateFilter || plates[0] || 'Plate 1'}</span>
+              )}
             </div>
+            <span className="plate-usage" aria-live="polite">{layout.length > 0 && planIsStale ? 'Recompute to update' : plateSummary ? `${plateSummary.used} used · ${plateSummary.empty} empty` : 'Awaiting layout'}</span>
             <button className="primary" onClick={handleCalculate} disabled={loading || !recipesByChemistry} data-testid="calculate-btn">
               {loading ? 'Planning…' : 'Compute layout'}
             </button>
           </div>
-          <div className="plate-summary">
-            <div className="plate-picker">
-                {plates.length > 1 ? (
-                  <select
-                    className="plate-select"
-                    value={plateFilter || plates[0] || ''}
-                    onChange={(e) => setPlateFilter(e.target.value)}
-                    aria-label="Select plate for preview"
-                  >
-                    {plates.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                ) : (
-                  <span className="muted-small">{plateFilter || plates[0] || 'Plate 1'}</span>
-                )}
-            </div>
-            <span aria-live="polite">{layout.length > 0 && planIsStale ? 'Recompute to update' : plateSummary ? `${plateSummary.used} used · ${plateSummary.empty} empty` : 'Awaiting layout'}</span>
-            <span className="occupancy"><i style={{width: `${planIsStale ? 0 : 100 * (plateSummary?.used ?? 0) / wellsPerPlate}%`}} /></span>
-          </div>
           <WellExplorer key={`${plateFormat}-${plateFilter}`} rows={plateRows} cols={plateCols} cells={schematicCells}
             plate={plateFilter || plates[0] || 'Plate 1'} color={cellColor} stale={planIsStale && layout.length > 0} />
-          <div className="map-key">
-            {Object.entries(genePalette).filter(([gene]) => filteredLayout.some(cell => cell.Type === 'Sample' && cell.Gene === gene))
-              .map(([gene, color]) => <span key={gene}><i style={{ backgroundColor: color }} />{gene}</span>)}
-            {(['Standard', 'Positive', 'Negative', 'Blank'] as const).map(type =>
-              <span key={type}><i style={{ backgroundColor: CONTROL_COLORS[type] }} />{type === 'Negative' ? 'RT− / RNA−' : type}</span>)}
-            <span><i className="key-empty" />Empty</span>
+          <div className="focus-plate-footer">
+            <p>Click a well or use the arrow keys to inspect its assignment.</p>
+            <div className="focus-plate-actions">
+              <button type="button" className="focus-view-table" onClick={() => goToStep('export')} disabled={!layout.length} data-testid="view-table-btn">View table <span aria-hidden="true">→</span></button>
+              <button type="button" className="focus-next-button" onClick={completePlateReview} disabled={!layout.length || planIsStale || loading} data-testid="continue-plate">Review master mix <b aria-hidden="true">→</b></button>
+            </div>
           </div>
         </section>
       </div>
       </div>
 
-      <div className="shell">
-        <section className="card" data-testid="output-card">
+      <div className="shell" hidden={focusStep !== 'export'}>
+        <section id="focus-export" className="card focus-panel focus-export-panel" data-testid="output-card">
           <div className="section-head output-head">
             <div>
+              <span className="focus-overline">Step 05 · Export</span>
               <h2>Well assignments</h2>
               <p className="muted-small">Per-plate wells, genes, and controls</p>
             </div>
@@ -1418,6 +1485,9 @@ function App() {
               <GuidedTutorial
                 steps={tutorialSteps}
                 startLabel="Tutorial"
+                onStepChange={(tutorialStep) => {
+                  if (tutorialStep.workflowStep) goToStep(tutorialStep.workflowStep as FocusStep)
+                }}
               />
               <select value={plateFilter} onChange={(e) => setPlateFilter(e.target.value)}>
                 {plates.map(p => <option key={p} value={p}>{p}</option>)}
@@ -1530,7 +1600,7 @@ function App() {
           {layout.length > 0 && (
             <div className="table-wrap">
               <div className="table-scroll" tabIndex={0} role="region" aria-label="Assignments by well">
-                <table className="data layout-table">
+                <table className="data layout-table" data-testid="layout-table">
                   <thead>
                     <tr>
                       {['Well','Gene','Type','Label','Sample #','Sample ID', ...sampleHeaders, 'Replicate','Plate'].map(h => <th key={h} scope="col" title={h === 'Sample #' ? 'Position in the input sample list. Repeated labels keep separate numbers.' : h === 'Sample ID' ? 'Stable ID shared across genes and plates for one input occurrence.' : undefined}>{h}</th>)}
@@ -1567,8 +1637,8 @@ function App() {
         </section>
       </div>
 
-      <div className="shell grid-2">
-        <section className="card" data-testid="master-card">
+      <div className="shell grid-2" hidden={focusStep !== 'export'}>
+        <section id="focus-master-totals" className="card" data-testid="master-card">
           <div className="section-head"><div><p className="kicker">By gene</p><h2>Master mix totals</h2></div>
             <div className="button-row master-export-actions">
               <button className="ghost" type="button" onClick={copyMixTSV} disabled={!canFinalizePlan} data-testid="copy-mix-tsv-btn"><ActionGlyph name="copy" />Copy mix TSV</button>
@@ -1616,7 +1686,8 @@ function App() {
       </div>
       </>}
 
-      {activeView === 'recipe' && <div className="shell">
+      {activeView === 'recipe' && <div className="shell focus-recipe" id="focus-mix">
+        <div className="focus-recipe-heading"><span className="focus-overline">Step 04 · Master mix</span><h2>Reaction recipe</h2><p>Check stock concentrations and transfer volumes before reviewing the plate plan.</p></div>
         <RecipeWorkflow
           apiBase={API_BASE}
           chemistry={recipeChemistry}
@@ -1642,7 +1713,10 @@ function App() {
           plannedMix={mix}
           planIsStale={planIsStale}
         />
+        <div className="focus-step-actions"><span>Step 4 of 5</span><button type="button" className="focus-next-button" onClick={completeRecipeReview} data-testid="continue-mix">Continue to export <b aria-hidden="true">→</b></button></div>
       </div>}
+      </main>
+      </div>
 
       <footer className="signature" data-testid="signature">
         <span className="sig-primary">Made by Meghamsh Teja Konda</span>

@@ -5,12 +5,14 @@ export type TutorialStep = {
   title: string
   description: string
   details?: string[]
+  workflowStep?: string
 }
 
 type GuidedTutorialProps = {
   steps: TutorialStep[]
   startLabel?: string
   onStart?: () => void
+  onStepChange?: (step: TutorialStep) => void
   buttonClassName?: string
 }
 
@@ -20,6 +22,7 @@ export function GuidedTutorial({
   steps,
   startLabel = 'Tutorial',
   onStart,
+  onStepChange,
   buttonClassName = 'ghost',
 }: GuidedTutorialProps) {
   const [open, setOpen] = useState(false)
@@ -35,14 +38,15 @@ export function GuidedTutorial({
 
     const update = () => {
       const node = document.querySelector(current.selector) as HTMLElement | null
-      if (!node) {
+      const visible = Boolean(node && !node.closest('[hidden]') && node.getClientRects().length > 0)
+      if (!node || !visible) {
         setTargetFound(false)
         setTargetRect(null)
         return
       }
 
       setTargetFound(true)
-      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       setTargetRect(node.getBoundingClientRect())
     }
 
@@ -79,20 +83,11 @@ export function GuidedTutorial({
     }
   }, [open, targetRect])
 
-  const triggerStyle = useMemo(
-    () => ({
-      position: 'fixed' as const,
-      top: 14,
-      right: 14,
-      zIndex: 2147482500,
-    }),
-    []
-  )
-
   const startTutorial = () => {
     if (!hasSteps) return
     onStart?.()
     setStepIndex(0)
+    onStepChange?.(steps[0])
     setOpen(true)
   }
 
@@ -108,10 +103,14 @@ export function GuidedTutorial({
       closeTutorial()
       return
     }
+    const next = steps[stepIndex + 1]
+    if (next) onStepChange?.(next)
     setStepIndex((prev) => prev + 1)
   }
 
   const prevStep = () => {
+    const previous = steps[Math.max(0, stepIndex - 1)]
+    if (previous) onStepChange?.(previous)
     setStepIndex((prev) => Math.max(0, prev - 1))
   }
 
@@ -122,7 +121,6 @@ export function GuidedTutorial({
         className={buttonClassName}
         onClick={startTutorial}
         data-testid="tutorial-start-btn"
-        style={triggerStyle}
       >
         {startLabel}
       </button>

@@ -35,7 +35,7 @@ export function WellExplorer({ rows, cols, plate, cells, color, stale }: PlatePr
   }
   return (
     <div className="well-explorer">
-      <div className="plate-tray" onPointerLeave={() => setHovered(null)}>
+      <div className="plate-tray" data-well-count={rows.length * cols.length} onPointerLeave={() => setHovered(null)}>
         <div className="tray-grid" ref={grid} role="grid" aria-label={plate + ' well assignments'} aria-readonly="true"
           style={{ gridTemplateColumns: `24px repeat(${cols.length}, minmax(0, 1fr))` }}>
           <div className="tray-line" role="row">
@@ -50,6 +50,7 @@ export function WellExplorer({ rows, cols, plate, cells, color, stale }: PlatePr
                 const cell = cells.get(id)
                 const description = cell ? [cell.Gene, cell.Type, cell.Label, cell.Group, 'replicate ' + cell.Replicate].filter(Boolean).join(' · ') : 'Empty'
                 return <div key={id} role="gridcell" tabIndex={selected === index ? 0 : -1}
+                  data-testid={`well-${id}`} aria-selected={position === index}
                   aria-label={id + ' · ' + description} title={id + ' · ' + description}
                   className="well-square" data-filled={Boolean(cell)} data-inspected={position === index}
                   onFocus={() => { setHovered(null); setSelected(index) }}
