@@ -441,7 +441,12 @@
 .plate-studio .tray-line .well-square[data-filled=true] { border-color: #fff; box-shadow: inset 0 0 0 1px #23304b24; }
 .plate-studio .tray-line .well-square:is(:focus-visible,[data-inspected=true]) { outline: 2px solid #174cf5; outline-offset: 2px; z-index: 1; }
 .plate-studio .well-readout {
+  /* The legacy column layout sorted the inspector before the plate.
+     In this grid the second track is the compact inspector. */
+  order: 0;
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 14px;
   min-height: 65px;
@@ -515,6 +520,7 @@
   .plate-studio .focus-step { flex: 1 0 132px; grid-template-columns: 26px minmax(0,1fr); min-height: 48px; padding: 6px; }
   .plate-studio .focus-step-number { width: 24px; height: 24px; }
   .plate-studio .well-explorer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .plate-studio .well-readout { order: -1; }
   .plate-studio .plate-tray { max-width: min(100%, 84vh, 1050px); }
 }
 
