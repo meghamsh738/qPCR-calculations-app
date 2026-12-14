@@ -252,7 +252,7 @@
 .plate-studio .focus-step.is-current.is-complete .focus-step-number { border-color: #174cf5; background: #174cf5; color: #fff; }
 .plate-studio .focus-step-copy { display: grid; gap: 2px; min-width: 0; }
 .plate-studio .focus-step-copy strong { font-size: 14px; font-weight: 630; line-height: 1.25; }
-.plate-studio .focus-step-copy small { overflow: hidden; color: #707b8d; font-size: 11px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.plate-studio .focus-step-copy small { color: #636e81; font-size: 11px; line-height: 1.32; text-wrap: pretty; }
 .plate-studio .focus-step.is-current .focus-step-copy small { color: #4b67b6; }
 .plate-studio .focus-progress-caption { display: grid; gap: 8px; margin: 9px 6px 3px; color: #69758a; font-size: 12px; }
 .plate-studio .focus-progress-track { display: block; height: 5px; overflow: hidden; border-radius: 99px; background: #ecf0f5; }
@@ -264,6 +264,7 @@
 .plate-studio .focus-legend .key-empty { border: 1px solid #b9b6ae; background: #fffdf7; }
 
 .plate-studio .focus-main { min-width: 0; }
+.plate-studio .focus-step-rail [hidden],
 .plate-studio .focus-main [hidden] { display: none !important; }
 .plate-studio .focus-main > .shell,
 .plate-studio .focus-main > .planner-workspace,
@@ -513,21 +514,41 @@
 .plate-studio .signature .sig-link { color: #3156c6; }
 .plate-studio .focus-stale { max-width: 1680px; margin: 0 auto 12px; }
 
-@media (max-width: 980px) {
-  .plate-studio .focus-layout { grid-template-columns: 1fr; gap: 13px; }
-  .plate-studio .focus-step-rail { position: sticky; z-index: 12; top: calc(var(--easylab-suite-shell-offset, 0px) + 82px); display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 7px; }
-  .plate-studio .focus-step-rail-heading, .plate-studio .focus-progress-caption { display: none; }
-  .plate-studio .focus-step { flex: 1 0 132px; grid-template-columns: 26px minmax(0,1fr); min-height: 48px; padding: 6px; }
-  .plate-studio .focus-step-number { width: 24px; height: 24px; }
+@media (max-width: 1160px) {
   .plate-studio .well-explorer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .plate-studio .well-readout { order: -1; }
   .plate-studio .plate-tray { max-width: min(100%, 84vh, 1050px); }
 }
 
+@media (max-width: 980px) {
+  .plate-studio .focus-layout { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  /* A wrapped legend belongs in document flow. It must not pin the whole
+     navigation panel over wells or the export table at small sizes. */
+  .plate-studio .focus-step-rail {
+    position: static;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 7px;
+  }
+  .plate-studio .focus-step-rail-heading, .plate-studio .focus-progress-caption,
+  .plate-studio .focus-step-copy small { display: none; }
+  .plate-studio .focus-step { grid-template-columns: 24px minmax(0,1fr); gap: 6px; min-height: 46px; padding: 5px; }
+  .plate-studio .focus-step-number { width: 24px; height: 24px; }
+  .plate-studio .focus-legend {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 15px;
+    margin: 4px;
+    padding: 9px 3px 0;
+  }
+}
+
 @media (max-width: 650px) {
   .plate-studio.page { padding: 12px 12px 34px; }
   .plate-studio .focus-toolbar { position: relative; top: auto; align-items: flex-start; flex-direction: column; gap: 11px; padding-bottom: 12px; }
-  .plate-studio .focus-step-rail { top: calc(var(--easylab-suite-shell-offset, 0px) + 126px); }
+  .plate-studio .focus-step-rail { gap: 2px; padding: 4px; }
   .plate-studio .focus-title-block { width: 100%; grid-template-columns: auto minmax(120px,1fr); }
   .plate-studio .focus-title-block .plan-file { width: 100%; font-size: 17px; }
   .plate-studio .focus-toolbar-actions { width: 100%; justify-content: flex-start; gap: 7px; }
@@ -535,9 +556,16 @@
   .plate-studio .focus-toolbar .package-details > summary { padding: 8px; font-size: 12px; }
   .plate-studio button.focus-review-button { min-height: 38px; padding: 8px 11px; font-size: 12px; }
   .plate-studio .focus-settings { width: 36px; height: 36px; }
-  .plate-studio .focus-step { flex-basis: 118px; min-height: 46px; }
-  .plate-studio .focus-step-copy strong { font-size: 12px; }
-  .plate-studio .focus-step-copy small { font-size: 10px; }
+  .plate-studio .focus-step {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 24px 1fr;
+    align-items: start;
+    justify-items: center;
+    gap: 4px;
+    padding: 5px 1px;
+    text-align: center;
+  }
+  .plate-studio .focus-step-copy strong { font-size: clamp(10px, 3vw, 12px); overflow-wrap: anywhere; }
   .plate-studio .planner-workspace .grid-2.tall > .card,
   .plate-studio .planner-workspace .plate-preview-card,
   .plate-studio .focus-export-panel { padding: 15px; }
