@@ -23,7 +23,7 @@ const delimiterFor = (text) => {
     else if (!quoted && character === ',') commas += 1
     else if (!quoted && (character === '\n' || character === '\r')) break
   }
-  return tabs >= commas && tabs > 0 ? '\t' : commas > 0 ? ',' : '\t'
+  return tabs > 0 ? '\t' : commas > 0 ? ',' : '\t'
 }
 
 /** Parse a pasted TSV or CSV table while retaining blank and trailing cells. */
@@ -191,10 +191,9 @@ export function mountGrid(host, initialProps) {
     while (rows.length <= row) rows.push(Array(width).fill(''))
     rows = normalizeRows(rows, width)
   }
-  const setCell = (row, column, value, shouldEmit = true) => {
-    ensurePosition(row, column)
+  const setCell = (row, column, value) => {
     rows[row][column] = value
-    if (shouldEmit) emit()
+    emit()
   }
   const moveFocus = (row, column, extend = false) => {
     const next = {
@@ -222,9 +221,10 @@ export function mountGrid(host, initialProps) {
   const pasteAt = (startRow, startColumn, text) => {
     const pasted = parseGrid(text)
     const width = Math.max(...pasted.map((row) => row.length), 1)
+    ensurePosition(startRow + pasted.length - 1, startColumn + width - 1)
     pasted.forEach((sourceRow, rowOffset) => {
       for (let columnOffset = 0; columnOffset < width; columnOffset += 1) {
-        setCell(startRow + rowOffset, startColumn + columnOffset, sourceRow[columnOffset] ?? '', false)
+        rows[startRow + rowOffset][startColumn + columnOffset] = sourceRow[columnOffset] ?? ''
       }
     })
     focus = { row: startRow + pasted.length - 1, column: startColumn + width - 1 }
@@ -311,6 +311,9 @@ export function mountGrid(host, initialProps) {
     }
   }
   const render = () => {
+    const active = document.activeElement
+    const caret = table.contains(active) && active instanceof HTMLInputElement
+      ? [active.selectionStart, active.selectionEnd] : null
     rows = normalizeRows(rows, props.minColumns)
     focus = {
       row: clamp(focus.row, 0, rows.length - 1),
@@ -394,6 +397,13 @@ export function mountGrid(host, initialProps) {
     toolbar.classList.toggle('has-actions-only', props.onHeaderChange === undefined)
     formulaInput.disabled = Boolean(props.disabled)
     renderSelection()
+    if (caret) {
+      const field = table.querySelector('[data-row="' + focus.row + '"][data-column="' + focus.column + '"] input')
+      programmaticFocus = true
+      field?.focus({preventScroll:true})
+      field?.setSelectionRange(...caret)
+      programmaticFocus = false
+    }
   }
 
   headerCheckbox.addEventListener('change', () => props.onHeaderChange?.(headerCheckbox.checked))
@@ -452,9 +462,15 @@ export function mountGrid(host, initialProps) {
     update(nextProps) {
       if (destroyed) return
       const nextValue = String(nextProps.value ?? props.value ?? '')
+      const old = props
       props = { ...props, ...nextProps }
+      // An input echo must not replace the field under the user's cursor.
+      if (nextValue === lastExternalValue && old.hasHeader === props.hasHeader &&
+          old.disabled === props.disabled && old.placeholder === props.placeholder &&
+          old.minColumns === props.minColumns && !!old.onHeaderChange === !!props.onHeaderChange &&
+          JSON.stringify(old.issues) === JSON.stringify(props.issues)) return
       formulaInput.placeholder = props.placeholder ?? ''
-      if (nextValue !== lastExternalValue) {
+      if (nextValue !== lastExternalValue || props.minColumns !== old.minColumns) {
         rows = normalizeRows(parseGrid(nextValue), props.minColumns)
         lastExternalValue = nextValue
         anchor = { row: 0, column: 0 }
