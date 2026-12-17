@@ -7,6 +7,8 @@ import { cdnaSampleLines, readCdnaHandoff, type CdnaHandoff } from './cdnaHandof
 import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
 import RecipeWorkflow, { type Chemistry, type Recipe, type RecipePreset, type PlannedMix } from './RecipeWorkflow'
 import { ActionGlyph } from './ActionGlyph'
+import { PasteGrid } from './paste-grid/PasteGrid'
+import { parseGrid } from './paste-grid/paste-grid.js'
 
 const CONTROL_COLORS: Record<string, string> = {
   Sample: '#22c55e',
@@ -115,6 +117,7 @@ type PlannerSettings = {
   includeRnaNeg: boolean
   usePasted: boolean
   sampleText: string
+  sampleHasHeader?: boolean
   sampleConcentration: string
   templateAvailableUl: Record<string, string>
   genes: GeneEntry[]
@@ -139,11 +142,32 @@ type PlannerPackage = {
 
 type SavedRecipePreset = { name: string; chemistry: Chemistry; recipe: Recipe }
 
+type PlannerDraft = {
+  version: 1
+  experimentId: string
+  experimentName: string
+  usePasted: boolean
+  sampleText: string
+  sampleHasHeader: boolean
+  numSamples: number
+  numStandards: number
+  numPos: number
+  replicates: number
+  overagePct: number
+  primerSource: PrimerSource
+  gapdhSeparate: boolean
+  includeRtNeg: boolean
+  includeRnaNeg: boolean
+  genes: GeneEntry[]
+  plateFormat: 96 | 384
+  sampleConcentration: string
+  templateAvailableUl: Record<string, string>
+}
+
 type AppPaths = {
   dataPath: string
   attachmentsPath: string
   exportsPath: string
-  syncPath: string
 }
 
 type ElectronAPI = {
@@ -158,6 +182,7 @@ const API_BASE = 'http://127.0.0.1:18512'
 const EXPERIMENTS_KEY = 'easylab-next:qpcr-planner:experiments:v1'
 const RECIPES_KEY = 'easylab-next:qpcr-planner:recipes:v1'
 const PRESETS_KEY = 'easylab-next:qpcr-planner:presets:v1'
+const DRAFT_KEY = 'easylab-next:qpcr-planner:draft:v1'
 
 const readJson = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback
@@ -167,6 +192,22 @@ const readJson = <T,>(key: string, fallback: T): T => {
   } catch {
     return fallback
   }
+}
+
+const folderSessionAtStartup = () => typeof window !== 'undefined' && typeof (window as typeof window & { __easyLabFlush?: unknown }).__easyLabFlush === 'function'
+
+const readPlannerDraft = (): PlannerDraft | null => {
+  if (!folderSessionAtStartup()) return null
+  const value = readJson<Partial<PlannerDraft> | null>(DRAFT_KEY, null)
+  if (!value || value.version !== 1 || typeof value.sampleText !== 'string' || !Array.isArray(value.genes)) return null
+  if (value.plateFormat !== 96 && value.plateFormat !== 384) return null
+  if (typeof value.experimentId !== 'string' || typeof value.experimentName !== 'string' || typeof value.usePasted !== 'boolean' || typeof value.sampleHasHeader !== 'boolean') return null
+  if (![value.numSamples, value.numStandards, value.numPos, value.replicates, value.overagePct].every(item => typeof item === 'number' && Number.isFinite(item))) return null
+  if (value.primerSource !== 'stock' && value.primerSource !== 'working') return null
+  if (![value.gapdhSeparate, value.includeRtNeg, value.includeRnaNeg].every(item => typeof item === 'boolean')) return null
+  if (!value.genes.every(gene => gene && typeof gene.id === 'number' && typeof gene.name === 'string' && (gene.chemistry === 'SYBR' || gene.chemistry === 'TaqMan'))) return null
+  if (typeof value.sampleConcentration !== 'string' || !value.templateAvailableUl || typeof value.templateAvailableUl !== 'object' || Object.values(value.templateAvailableUl).some(item => typeof item !== 'string')) return null
+  return value as PlannerDraft
 }
 
 const isRecipe = (value: unknown): value is Recipe => {
@@ -191,14 +232,12 @@ const PATH_FIELDS: Array<{ key: keyof AppPaths; label: string; helper: string }>
   { key: 'dataPath', label: 'Data folder', helper: 'Saved calculations, cached state, and metadata.' },
   { key: 'attachmentsPath', label: 'Attachments folder', helper: 'Files generated or stored with this workspace.' },
   { key: 'exportsPath', label: 'Exports folder', helper: 'CSV / Excel export destination.' },
-  { key: 'syncPath', label: 'Sync folder', helper: 'Optional sync target for backups.' },
 ]
 
 const fallbackPaths = (): AppPaths => ({
   dataPath: 'Easylab/qPCR Planner/data',
   attachmentsPath: 'Easylab/qPCR Planner/attachments',
   exportsPath: 'Easylab/qPCR Planner/exports',
-  syncPath: 'Easylab/qPCR Planner/sync',
 })
 
 const readStoredPaths = (): AppPaths | null => {
@@ -212,7 +251,6 @@ const readStoredPaths = (): AppPaths | null => {
       dataPath: parsed.dataPath ?? '',
       attachmentsPath: parsed.attachmentsPath ?? '',
       exportsPath: parsed.exportsPath ?? '',
-      syncPath: parsed.syncPath ?? '',
     }
   } catch {
     return null
@@ -262,6 +300,7 @@ const buildPlanRequest = (settings: PlannerSettings) => {
     experiment_id: settings.experimentId,
     use_pasted_samples: settings.usePasted,
     pasted_samples: settings.usePasted ? settings.sampleText.split('\n') : [],
+    sample_has_header: settings.sampleHasHeader === true,
     genes: settings.genes.filter((gene) => gene.name.trim()).map((gene) => ({ name: gene.name.trim(), chemistry: gene.chemistry })),
     gene_plate_overrides: overrides,
     plate_format: settings.plateFormat,
@@ -272,40 +311,43 @@ const buildPlanRequest = (settings: PlannerSettings) => {
 }
 
 function App() {
+  const [folderMode] = useState(folderSessionAtStartup)
+  const [startupDraft] = useState(readPlannerDraft)
   const [storedPaths] = useState(() => readStoredPaths())
   const [paths, setPaths] = useState<AppPaths>(() => storedPaths ?? fallbackPaths())
   const [defaultPaths, setDefaultPaths] = useState<AppPaths>(() => storedPaths ?? fallbackPaths())
-  const [setupOpen, setSetupOpen] = useState(() => !storedPaths && !!getElectronAPI())
+  const [setupOpen, setSetupOpen] = useState(() => !folderMode && !storedPaths && !!getElectronAPI())
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [setupError, setSetupError] = useState<string | null>(null)
   const [savingSetup, setSavingSetup] = useState(false)
   const [appInfo, setAppInfo] = useState<{ name: string; version: string } | null>(null)
 
-  const [usePasted, setUsePasted] = useState(true)
-  const [experimentId, setExperimentId] = useState(createExperimentId)
-  const [sampleText, setSampleText] = useState(DEFAULT_SAMPLE_TEXT)
+  const [usePasted, setUsePasted] = useState(() => startupDraft?.usePasted ?? true)
+  const [experimentId, setExperimentId] = useState(() => startupDraft?.experimentId || createExperimentId())
+  const [sampleText, setSampleText] = useState(() => startupDraft?.sampleText ?? DEFAULT_SAMPLE_TEXT)
+  const [sampleHasHeader, setSampleHasHeader] = useState(() => startupDraft?.sampleHasHeader === true)
   const [cdnaHandoff, setCdnaHandoff] = useState<CdnaHandoff | null>(null)
   const [cdnaStatus, setCdnaStatus] = useState('')
   const [cdnaInputConfirmed, setCdnaInputConfirmed] = useState(false)
   const cdnaImportSequence = useRef(0)
-  const [numSamples, setNumSamples] = useState(DEFAULT_SAMPLE_COUNT)
-  const [numStandards, setNumStandards] = useState(8)
-  const [numPos, setNumPos] = useState(0)
-  const [replicates, setReplicates] = useState(2)
-  const [overagePct, setOveragePct] = useState(10)
-  const [primerSource, setPrimerSource] = useState<PrimerSource>('working')
-  const [gapdhSeparate, setGapdhSeparate] = useState(false)
-  const [includeRtNeg, setIncludeRtNeg] = useState(true)
-  const [includeRnaNeg, setIncludeRnaNeg] = useState(true)
-  const [genes, setGenes] = useState<GeneEntry[]>(DEFAULT_GENES)
-  const [plateFormat, setPlateFormat] = useState<96 | 384>(384)
+  const [numSamples, setNumSamples] = useState(() => startupDraft?.numSamples ?? DEFAULT_SAMPLE_COUNT)
+  const [numStandards, setNumStandards] = useState(() => startupDraft?.numStandards ?? 8)
+  const [numPos, setNumPos] = useState(() => startupDraft?.numPos ?? 0)
+  const [replicates, setReplicates] = useState(() => startupDraft?.replicates ?? 2)
+  const [overagePct, setOveragePct] = useState(() => startupDraft?.overagePct ?? 10)
+  const [primerSource, setPrimerSource] = useState<PrimerSource>(() => startupDraft?.primerSource ?? 'working')
+  const [gapdhSeparate, setGapdhSeparate] = useState(() => startupDraft?.gapdhSeparate ?? false)
+  const [includeRtNeg, setIncludeRtNeg] = useState(() => startupDraft?.includeRtNeg ?? true)
+  const [includeRnaNeg, setIncludeRnaNeg] = useState(() => startupDraft?.includeRnaNeg ?? true)
+  const [genes, setGenes] = useState<GeneEntry[]>(() => startupDraft?.genes ?? DEFAULT_GENES)
+  const [plateFormat, setPlateFormat] = useState<96 | 384>(() => startupDraft?.plateFormat ?? 384)
   const [activeView, setActiveView] = useState<'plan' | 'recipe'>('plan')
   const [focusStep, setFocusStep] = useState<FocusStep>('samples')
   const [plateReviewed, setPlateReviewed] = useState(false)
   const [mixReviewed, setMixReviewed] = useState(false)
   const [recipeChemistry, setRecipeChemistry] = useState<Chemistry>('SYBR')
-  const [sampleConcentration, setSampleConcentration] = useState('')
-  const [templateAvailableUl, setTemplateAvailableUl] = useState<Record<string, string>>({})
+  const [sampleConcentration, setSampleConcentration] = useState(() => startupDraft?.sampleConcentration ?? '')
+  const [templateAvailableUl, setTemplateAvailableUl] = useState<Record<string, string>>(() => startupDraft?.templateAvailableUl ?? {})
   const [presets, setPresets] = useState<RecipePreset[]>([])
   const [recipesByChemistry, setRecipesByChemistry] = useState<Record<Chemistry, Recipe> | null>(() => {
     const saved = readJson<Partial<Record<Chemistry, Recipe>> | null>(RECIPES_KEY, null)
@@ -314,7 +356,7 @@ function App() {
   const recipesAtStartup = useRef(recipesByChemistry)
   const [savedRecipePresets, setSavedRecipePresets] = useState<SavedRecipePreset[]>(() => readJson(PRESETS_KEY, []))
   const [savedExperiments, setSavedExperiments] = useState<PlannerPackage[]>(() => readJson(EXPERIMENTS_KEY, []))
-  const [experimentName, setExperimentName] = useState('qPCR plan')
+  const [experimentName, setExperimentName] = useState(() => startupDraft?.experimentName || 'qPCR plan')
   const [selectedExperiment, setSelectedExperiment] = useState('')
   const [packageStatus, setPackageStatus] = useState('')
   const [lastPlanFingerprint, setLastPlanFingerprint] = useState<string | null>(null)
@@ -360,6 +402,45 @@ function App() {
   }, [recipesByChemistry])
   useEffect(() => { if (typeof window !== 'undefined') window.localStorage.setItem(PRESETS_KEY, JSON.stringify(savedRecipePresets)) }, [savedRecipePresets])
   useEffect(() => { if (typeof window !== 'undefined') window.localStorage.setItem(EXPERIMENTS_KEY, JSON.stringify(savedExperiments)) }, [savedExperiments])
+
+  const draft = useMemo<PlannerDraft>(() => ({
+    version: 1,
+    experimentId,
+    experimentName,
+    usePasted,
+    sampleText,
+    sampleHasHeader,
+    numSamples,
+    numStandards,
+    numPos,
+    replicates,
+    overagePct,
+    primerSource,
+    gapdhSeparate,
+    includeRtNeg,
+    includeRnaNeg,
+    genes,
+    plateFormat,
+    sampleConcentration,
+    templateAvailableUl,
+  }), [experimentId, experimentName, usePasted, sampleText, sampleHasHeader, numSamples, numStandards, numPos, replicates, overagePct, primerSource, gapdhSeparate, includeRtNeg, includeRnaNeg, genes, plateFormat, sampleConcentration, templateAvailableUl])
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+
+  useEffect(() => {
+    if (!folderMode) return
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  }, [draft, folderMode])
+
+  useEffect(() => {
+    if (!folderMode) return
+    const target = window as typeof window & { __easyLabCommitEdits?: () => void }
+    const commit = () => window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draftRef.current))
+    target.__easyLabCommitEdits = commit
+    return () => {
+      if (target.__easyLabCommitEdits === commit) delete target.__easyLabCommitEdits
+    }
+  }, [folderMode])
 
   useEffect(() => {
     let active = true
@@ -414,7 +495,6 @@ function App() {
         dataPath: paths.dataPath.trim(),
         attachmentsPath: paths.attachmentsPath.trim(),
         exportsPath: paths.exportsPath.trim(),
-        syncPath: paths.syncPath.trim(),
       }
       const missing = Object.entries(trimmed).filter(([, value]) => !value)
       if (missing.length) {
@@ -448,11 +528,11 @@ function App() {
     if (!recipesByChemistry) return null
     return buildPlanRequest({
       experimentId, plateFormat, numSamples, numStandards, numPos, replicates, overagePct, primerSource,
-      gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, sampleConcentration,
+      gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, sampleHasHeader, sampleConcentration,
       templateAvailableUl,
       genes, recipesByChemistry, layout: [], mix: [], summary: [], sampleHeaders: [], plateFilter: '',
     })
-  }, [numSamples, numStandards, numPos, replicates, overagePct, primerSource, gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, genes, plateFormat, recipesByChemistry, sampleConcentration, templateAvailableUl, experimentId])
+  }, [numSamples, numStandards, numPos, replicates, overagePct, primerSource, gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, sampleHasHeader, genes, plateFormat, recipesByChemistry, sampleConcentration, templateAvailableUl, experimentId])
   const currentPlanFingerprint = JSON.stringify(planRequest)
   const planIsStale = lastPlanFingerprint !== currentPlanFingerprint
   const recipePlanIssues = mix.flatMap((row) => (row.recipe_issues ?? []).map((issue) => `${row.Gene}: ${issue}`))
@@ -581,7 +661,17 @@ function App() {
     []
   )
 
-  const inputCount = usePasted ? sampleText.split('\n').filter(line => line.trim()).length : numSamples
+  const sampleGridRows = useMemo(() => parseGrid(sampleText), [sampleText])
+  const plannedSampleRows = sampleHasHeader ? sampleGridRows.slice(1) : sampleGridRows
+  const sampleGridIssues = sampleGridRows.flatMap((row, rowIndex) => {
+    if (sampleHasHeader && rowIndex === 0) {
+      return row[0]?.trim() ? [] : [{ row: rowIndex, col: 0, message: 'Enter a heading for the sample ID column.' }]
+    }
+    return row.some((cell) => cell.trim()) && !row[0]?.trim()
+      ? [{ row: rowIndex, col: 0, message: 'Enter a sample ID or delete this row.' }]
+      : []
+  })
+  const inputCount = usePasted ? plannedSampleRows.filter(row => row.some(cell => cell.trim())).length : numSamples
 
   const schematicCells = useMemo(() => {
     const map = new Map<string, LayoutRow>()
@@ -650,6 +740,7 @@ function App() {
     setLoading(false)
     setUsePasted(true)
     setSampleText(cdnaSampleLines(cdnaHandoff))
+    setSampleHasHeader(false)
     setExperimentId(createExperimentId())
     setTemplateAvailableUl({})
     setSampleConcentration('')
@@ -842,7 +933,7 @@ function App() {
     const settings: PlannerSettings = {
       experimentId,
       plateFormat, numSamples, numStandards, numPos, replicates, overagePct, primerSource,
-      gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, sampleConcentration,
+      gapdhSeparate, includeRtNeg, includeRnaNeg, usePasted, sampleText, sampleHasHeader, sampleConcentration,
       templateAvailableUl: { ...templateAvailableUl },
       genes: JSON.parse(JSON.stringify(genes)) as GeneEntry[],
       recipesByChemistry: JSON.parse(JSON.stringify(recipesByChemistry)) as Record<Chemistry, Recipe>,
@@ -893,6 +984,7 @@ function App() {
     setIncludeRnaNeg(settings.includeRnaNeg)
     setUsePasted(settings.usePasted)
     setSampleText(settings.sampleText)
+    setSampleHasHeader(settings.sampleHasHeader === true)
     setSampleConcentration(settings.sampleConcentration ?? '')
     setTemplateAvailableUl(settings.templateAvailableUl)
     setGenes(settings.genes)
@@ -999,6 +1091,7 @@ function App() {
     setUsePasted(true)
     setExperimentId(createExperimentId())
     setSampleText('')
+    setSampleHasHeader(false)
     setSampleConcentration('')
     setTemplateAvailableUl({})
     setNumSamples(0)
@@ -1074,7 +1167,7 @@ function App() {
                 <p className="kicker">First run setup</p>
                 <h2>Choose storage folders</h2>
                 <p className="muted">
-                  These folders keep exports, attachments, and sync data together. You can edit them later in Settings.
+                  These folders keep local data, exports, and attachments together. You can edit them later in Settings.
                 </p>
               </div>
               <span className="pill ghost">Required</span>
@@ -1128,7 +1221,7 @@ function App() {
               <div>
                 <p className="kicker">Settings</p>
                 <h2>Storage paths</h2>
-                <p className="muted">Update where this app stores outputs and sync content.</p>
+                <p className="muted">Update where this app stores local data, exports, and attachments.</p>
               </div>
               <button className="ghost" type="button" onClick={() => setSettingsOpen(false)}>
                 Close
@@ -1208,7 +1301,7 @@ function App() {
             <p className="muted-small">Saved packages and named presets stay in this browser’s local storage or this desktop app profile. Exported packages and CSVs use the browser or operating system download location. Recipe and display settings carry into a new experiment; the sample list and calculated layout are cleared.</p>
           </div>
           </details>
-          {isDesktop && <button className="focus-settings" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings" aria-label="Storage settings" title="Storage settings">⚙</button>}
+          {isDesktop && !folderMode && <button className="focus-settings" type="button" onClick={() => setSettingsOpen(true)} data-testid="open-settings" aria-label="Storage settings" title="Storage settings">⚙</button>}
           <button className="primary focus-review-button" type="button" onClick={() => goToStep('export')} disabled={!canFinalizePlan}>Review plan <span aria-hidden="true">→</span></button>
         </div>
       </header>
@@ -1267,11 +1360,21 @@ function App() {
               <span>{usePasted ? 'One sample per line' : 'Numbered automatically'}</span>
             </div>
             {usePasted ? (
-              <textarea
-                className="textarea large" aria-label="Sample IDs" placeholder={'Paste sample IDs here, without a header.\nOptional second column for group.'}
+              <PasteGrid
+                id="samples-textarea"
+                label="Samples"
                 value={sampleText}
-                onChange={(e) => handleSampleTextChange(e.target.value)}
-                data-testid="samples-textarea"
+                onChange={handleSampleTextChange}
+                issues={sampleGridIssues}
+                placeholder={'Sample ID\tGroup\n001 A\tControl'}
+                hasHeader={sampleHasHeader}
+                onHeaderChange={(enabled) => {
+                  setSampleHasHeader(enabled)
+                  setExperimentId(createExperimentId())
+                  setTemplateAvailableUl({})
+                  setTemplateBudget(null)
+                }}
+                minColumns={2}
               />
             ) : (
               <div className="controls">
@@ -1479,7 +1582,7 @@ function App() {
             <div className="output-meta">
               <span className="pill ghost">Plates: {plates.length || 0}</span>
               <span className="pill ghost">Genes: {geneCount}</span>
-              <span className="pill ghost">Samples: {usePasted ? sampleText.split('\n').filter(Boolean).length : numSamples}</span>
+              <span className="pill ghost">Samples: {inputCount}</span>
             </div>
             <div className="button-row">
               <GuidedTutorial

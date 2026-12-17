@@ -50,6 +50,7 @@ class PlanRequest(BaseModel):
     include_rnaneg: bool = True
     use_pasted_samples: bool = False
     pasted_samples: List[str] = []  # lines of "Name[tab/comma/space]Group" (Group optional)
+    sample_has_header: bool = False
     genes: List[Gene] = []
     gene_plate_overrides: Dict[str, int] = {}  # gene -> desired plate number (1-based)
     plate_format: Literal[96, 384] = 384
@@ -145,9 +146,9 @@ def _split_sample_line(raw: str) -> List[str]:
         return []
 
     if "\t" in line:
-        return [part.strip() for part in line.split("\t")]
+        return line.split("\t")
     if "," in line:
-        return [part.strip() for part in line.split(",")]
+        return line.split(",")
 
     # Compact case: remove internal spaces so "tnfold age" still matches.
     compact = re.sub(r"\s+", "", line.strip())
@@ -168,7 +169,7 @@ def _split_sample_line(raw: str) -> List[str]:
     return parts
 
 
-def parse_samples(lines: List[str]) -> Tuple[List[ParsedSample], List[str]]:
+def parse_samples(lines: List[str], has_header: bool = False) -> Tuple[List[ParsedSample], List[str]]:
     """Parse pasted sample lines ->
     (ordered sample occurrences, headers_for_extras).
 
@@ -181,17 +182,25 @@ def parse_samples(lines: List[str]) -> Tuple[List[ParsedSample], List[str]]:
     samples: List[ParsedSample] = []
     max_extras = 0
 
-    for line_number, ln in enumerate(lines, start=1):
+    source_lines = lines[1:] if has_header and lines else lines
+    header_parts = _split_sample_line(lines[0]) if has_header and lines else []
+
+    for line_number, ln in enumerate(source_lines, start=2 if has_header else 1):
         parts = _split_sample_line(ln)
         if not parts:
             continue
         label, *extras = parts
-        if not label:
+        if not label.strip():
             raise ValueError(f"Sample line {line_number} has a blank first column. Add a sample label or remove the row.")
         samples.append(ParsedSample(index=len(samples) + 1, label=label, extras=tuple(extras)))
         max_extras = max(max_extras, len(extras))
 
-    if max_extras == 1:
+    if has_header and header_parts:
+        headers = [value or f"Extra {index}" for index, value in enumerate(header_parts[1:], start=1)]
+        if len(headers) < max_extras:
+            headers.extend(f"Extra {index}" for index in range(len(headers) + 1, max_extras + 1))
+        headers = headers[:max_extras]
+    elif max_extras == 1:
         headers = ["Group"]
     else:
         headers = [f"Extra {i}" for i in range(1, max_extras + 1)]
@@ -373,7 +382,7 @@ async def plan(req: PlanRequest):
 
     if req.use_pasted_samples:
         try:
-            samples, sample_headers = parse_samples(req.pasted_samples)
+            samples, sample_headers = parse_samples(req.pasted_samples, req.sample_has_header)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         if not samples:

@@ -13,6 +13,36 @@ def run(coro):
 
 
 class PlannerRecipeTests(unittest.TestCase):
+    def test_grid_header_is_not_planned_as_a_sample(self):
+        samples, headers = parse_samples(
+            ["Sample ID\tGroup", "007\tControl", "001 A\tTreatment"],
+            has_header=True,
+        )
+        self.assertEqual([sample.label for sample in samples], ["007", "001 A"])
+        self.assertEqual([sample.extras for sample in samples], [("Control",), ("Treatment",)])
+        self.assertEqual(headers, ["Group"])
+
+        spaced, _ = parse_samples([" 007 \t Control "], has_header=False)
+        self.assertEqual(spaced[0].label, " 007 ")
+        self.assertEqual(spaced[0].extras, (" Control ",))
+
+        response = run(plan(PlanRequest(
+            experiment_id="grid-correction",
+            use_pasted_samples=True,
+            pasted_samples=["Sample ID\tGroup", "007\tControl", "001 A\tTreatment"],
+            sample_has_header=True,
+            num_standards=0,
+            num_pos=0,
+            replicates=1,
+            include_rtneg=False,
+            include_rnaneg=False,
+            genes=[Gene(name="Target", chemistry="SYBR")],
+            plate_format=96,
+        )))
+        sample_rows = [row for row in response["layout"] if row["Type"] == "Sample"]
+        self.assertEqual([row["Label"] for row in sample_rows], ["007", "001 A"])
+        self.assertEqual(response["sample_headers"], ["Group"])
+
     def test_legacy_primer_stock_and_working_recipes_preserve_the_same_final_dose(self):
         working = legacy_qpcr_recipe("SYBR", "working")
         stock = legacy_qpcr_recipe("SYBR", "stock")
