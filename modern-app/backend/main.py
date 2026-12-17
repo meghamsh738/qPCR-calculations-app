@@ -3,6 +3,8 @@ qPCR plate planner API (96/384-well, EasyLab Next)
 Ported from the legacy Tkinter helper: keeps placement rules, mix math, and exports.
 """
 
+import csv
+import io
 import re
 from copy import deepcopy
 from collections import defaultdict
@@ -145,10 +147,30 @@ def _split_sample_line(raw: str) -> List[str]:
     if not line.strip() or line.lstrip().startswith("#"):
         return []
 
-    if "\t" in line:
-        return line.split("\t")
-    if "," in line:
-        return line.split(",")
+    quoted = False
+    tabs = 0
+    commas = 0
+    index = 0
+    while index < len(line):
+        character = line[index]
+        if character == '"':
+            if quoted and index + 1 < len(line) and line[index + 1] == '"':
+                index += 1
+            else:
+                quoted = not quoted
+        elif not quoted and character == "\t":
+            tabs += 1
+        elif not quoted and character == ",":
+            commas += 1
+        index += 1
+    delimiter = (
+        "\t" if tabs >= commas and tabs else "," if commas else "\t" if '"' in line else None
+    )
+    if delimiter:
+        rows = list(csv.reader(io.StringIO(line), delimiter=delimiter))
+        if len(rows) != 1:
+            raise ValueError("A pasted sample record contains an unquoted line break.")
+        return rows[0]
 
     # Compact case: remove internal spaces so "tnfold age" still matches.
     compact = re.sub(r"\s+", "", line.strip())

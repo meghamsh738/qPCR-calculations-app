@@ -43,6 +43,32 @@ class PlannerRecipeTests(unittest.TestCase):
         self.assertEqual([row["Label"] for row in sample_rows], ["007", "001 A"])
         self.assertEqual(response["sample_headers"], ["Group"])
 
+    def test_quoted_multiline_and_tab_cells_reach_layout_unchanged(self):
+        one_cell, _ = parse_samples(['"Mouse 006\nrepeat"'])
+        self.assertEqual(one_cell[0].label, "Mouse 006\nrepeat")
+
+        encoded = '"Mouse 007\nrepeat"\t"Control\tHPC"'
+        samples, headers = parse_samples([encoded])
+        self.assertEqual(samples[0].label, "Mouse 007\nrepeat")
+        self.assertEqual(samples[0].extras, ("Control\tHPC",))
+        self.assertEqual(headers, ["Group"])
+
+        response = run(plan(PlanRequest(
+            experiment_id="quoted-grid",
+            use_pasted_samples=True,
+            pasted_samples=[encoded],
+            num_standards=0,
+            num_pos=0,
+            replicates=1,
+            include_rtneg=False,
+            include_rnaneg=False,
+            genes=[Gene(name="Target", chemistry="SYBR")],
+            plate_format=96,
+        )))
+        sample_row = next(row for row in response["layout"] if row["Type"] == "Sample")
+        self.assertEqual(sample_row["Label"], "Mouse 007\nrepeat")
+        self.assertEqual(sample_row["Extras"], ["Control\tHPC"])
+
     def test_legacy_primer_stock_and_working_recipes_preserve_the_same_final_dose(self):
         working = legacy_qpcr_recipe("SYBR", "working")
         stock = legacy_qpcr_recipe("SYBR", "stock")

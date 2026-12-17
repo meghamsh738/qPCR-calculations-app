@@ -8,7 +8,7 @@ import { GuidedTutorial, type TutorialStep } from './GuidedTutorial'
 import RecipeWorkflow, { type Chemistry, type Recipe, type RecipePreset, type PlannedMix } from './RecipeWorkflow'
 import { ActionGlyph } from './ActionGlyph'
 import { PasteGrid } from './paste-grid/PasteGrid'
-import { parseGrid } from './paste-grid/paste-grid.js'
+import { parseGrid, serializeGrid } from './paste-grid/paste-grid.js'
 
 const CONTROL_COLORS: Record<string, string> = {
   Sample: '#22c55e',
@@ -299,7 +299,7 @@ const buildPlanRequest = (settings: PlannerSettings) => {
     include_rnaneg: settings.includeRnaNeg,
     experiment_id: settings.experimentId,
     use_pasted_samples: settings.usePasted,
-    pasted_samples: settings.usePasted ? settings.sampleText.split('\n') : [],
+    pasted_samples: settings.usePasted ? parseGrid(settings.sampleText).map(row => serializeGrid([row])) : [],
     sample_has_header: settings.sampleHasHeader === true,
     genes: settings.genes.filter((gene) => gene.name.trim()).map((gene) => ({ name: gene.name.trim(), chemistry: gene.chemistry })),
     gene_plate_overrides: overrides,
